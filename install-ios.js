@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.222:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.222:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.223:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.223:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -54,8 +54,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.183";
-  var LEVEL3_MODULE_VERSION = "10.1.183";
+  var LEVEL1_MODULE_VERSION = "10.1.184";
+  var LEVEL3_MODULE_VERSION = "10.1.184";
 
   var CORE_REL_PATHS = [
     "",
@@ -2629,11 +2629,21 @@
     });
   }
 
+  var level3OpenInFlight = false;
+
   function renderLevel2Screen() {
     var root = document.getElementById("root");
     if (!root) return;
+    // Уже на листах / повторный тап во время открытия — не ждать verifyMedia и не сбрасывать UI.
+    if (
+      level3OpenInFlight ||
+      document.body.classList.contains("btca-level3-mode")
+    ) {
+      return;
+    }
 
     function openLevel3Screen() {
+      level3OpenInFlight = true;
       installedHomeSnapshot = installedHomeSnapshot || root.innerHTML;
       document.body.classList.add("btca-level1-mode", "btca-level3-mode");
       document.body.classList.remove("btca-installed-mode", "btca-screen-mode");
@@ -2657,6 +2667,7 @@
       var back = document.querySelector("[data-btca-level3-back]");
       if (back) {
         back.addEventListener("click", function () {
+          level3OpenInFlight = false;
           if (window.BTCA_LEVEL3 && window.BTCA_LEVEL3.unmount) window.BTCA_LEVEL3.unmount();
           root.innerHTML = installedHomeSnapshot;
           installedHomeSnapshot = "";
@@ -2666,7 +2677,10 @@
       }
 
       var main = root.querySelector(".btca-level1-screen");
-      if (!main) return;
+      if (!main) {
+        level3OpenInFlight = false;
+        return;
+      }
 
       var content = root.querySelector("[data-btca-level3-content]");
       if (content) {
@@ -2688,21 +2702,20 @@
             "</p>";
         }
       }).then(function () {
+        level3OpenInFlight = false;
         syncPortraitMode();
       });
     }
 
-    if (isAppPreparedSync()) {
-      openLevel3Screen();
-      return;
+    // Сразу на листы — не ждать verifyMedia (на первом запуске это давало «зелёный контур без перехода»).
+    openLevel3Screen();
+    if (!isAppPreparedSync()) {
+      verifyMediaCacheReady()
+        .then(function (ready) {
+          if (ready && isPreparedStateCurrent(readAppPreparedState())) markAppPrepared();
+        })
+        .catch(function () { });
     }
-
-    verifyMediaCacheReady().then(function (ready) {
-      if (ready && isPreparedStateCurrent(readAppPreparedState())) markAppPrepared();
-      openLevel3Screen();
-    }).catch(function () {
-      openLevel3Screen();
-    });
   }
 
   function handleAppNavigation(event) {
@@ -4882,6 +4895,14 @@
   function renderInstalledHome(options) {
     options = options || {};
     var preserveSplash = Boolean(options.preserveSplash);
+    // Не затирать экран Уровня 3 фоновым repair/splash.
+    if (
+      level3OpenInFlight ||
+      document.body.classList.contains("btca-level3-mode") ||
+      document.body.classList.contains("btca-level1-mode")
+    ) {
+      return;
+    }
     var intro = document.querySelector(".home__intro");
     var menu = document.querySelector(".platform-menu");
     var panel = getEls().panel;

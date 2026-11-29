@@ -1173,12 +1173,18 @@ body.btca-apple-comfort .platform-button.platform-button--account {
   color: #dcecef;
 }
 
-.platform-button:hover,
-.platform-button:focus,
+/* :hover только на desktop — иначе iOS/PWA первый тап «липнет» зелёным контуром без click. */
 .platform-button:focus-visible,
 .platform-button:active:not(:disabled) {
   border-color: #0ab10a;
   background: rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .platform-button:hover {
+    border-color: #0ab10a;
+    background: rgba(255, 255, 255, 0.12);
+  }
 }
 
 .platform-button:active:not(:disabled) {
