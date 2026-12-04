@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.223:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.223:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.224:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.224:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -30,7 +30,7 @@
     "Тренировочный комплекс БТКА в сочетании с уникальной Методологией обучения составляют общую Систему тренировок БТКА школы русского бильярда «Абриколь» г. Красноярск.\n" +
     "<a href=\"https://cloud.mail.ru/public/sujN/mpE8mr6aW\">Методика обучения</a> (pdf).\n" +
     "\n*****\n" +
-    "В состав проекта входят приложения: BTCA-Android 10.1 и BTCA-iOS 10.1 (Mobile), BTCA-Windows 10.1 и BTCA-Android TV 10.1 (Desktop).\n" +
+    "В состав проекта входят два Приложения — BTCA-Android 10.1 (дистрибутив .apk) и BTCA-iOS 10.1 (пакет оффлайн PWA).\n" +
     "Приложения устанавливаются через web-страницу <a href=\"https://clc.li/btca-10-1\">Загрузчик БТКА 10.1</a> при условии регистрации персонального аккаунта и активации подписки.\n" +
     "Для регистрации аккаунта требуется:\n" +
     "1. Логин.\n" +
@@ -54,8 +54,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.184";
-  var LEVEL3_MODULE_VERSION = "10.1.184";
+  var LEVEL1_MODULE_VERSION = "10.1.185";
+  var LEVEL3_MODULE_VERSION = "10.1.185";
 
   var CORE_REL_PATHS = [
     "",
