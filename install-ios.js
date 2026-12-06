@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.224:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.224:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.225:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.225:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -54,8 +54,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.185";
-  var LEVEL3_MODULE_VERSION = "10.1.185";
+  var LEVEL1_MODULE_VERSION = "10.1.186";
+  var LEVEL3_MODULE_VERSION = "10.1.186";
 
   var CORE_REL_PATHS = [
     "",
@@ -234,14 +234,6 @@
   var LICENSE_HW_SEED_KEY = "btca101.hardwareSeed";
   var LICENSE_HW_SEED_COOKIE = "btca101_hw_seed";
   var LICENSE_HW_HASH_KEY = "btca101.hardwareHash";
-  /** Непрерывная сессия PWA без смахивания (sessionStorage сбрасывается при kill/swipe). */
-  var PWA_SESSION_STARTED_KEY = "btca101.pwaSessionStartedAt";
-  var PWA_SESSION_EXPIRED_KEY = "btca101.pwaSessionExpired";
-  var PWA_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
-  var PWA_SESSION_EXPIRED_TITLE = "Сессия завершена";
-  var PWA_SESSION_EXPIRED_MSG =
-    "Прошло более 12 часов без активности, в спящем режиме. Для продолжения работы закройте приложение полностью и откройте заново, включив сеть Интернет.";
-  var pwaSessionWatchTimer = 0;
 
   function hideHomeSplashIndicator(options) {
     options = options || {};
@@ -2963,111 +2955,8 @@
     return /Safari/i.test(ua) && !/Chrome|CriOS|Chromium|Edg|EdgiOS|OPR|Firefox|FxiOS|Android/i.test(ua);
   }
 
-  function readPwaSessionStartedAt() {
-    try {
-      var n = Number(sessionStorage.getItem(PWA_SESSION_STARTED_KEY) || 0);
-      return n > 0 ? n : 0;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  function isPwaSessionExpiredFlag() {
-    try {
-      return sessionStorage.getItem(PWA_SESSION_EXPIRED_KEY) === "1";
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function isPwaSessionTimedOut() {
-    if (!isStandalone()) return false;
-    if (isPwaSessionExpiredFlag()) return true;
-    var started = readPwaSessionStartedAt();
-    if (!started) return false;
-    return Date.now() - started >= PWA_SESSION_MAX_MS;
-  }
-
-  /** Старт часов сессии после успешного splash (online или offline-unlock). */
-  function markPwaSessionStarted() {
-    if (!isStandalone()) return;
-    // Не сбрасывать lock после истечения 12 ч — иначе сессия откроется без смахивания.
-    if (isPwaSessionTimedOut()) return;
-    try {
-      if (!readPwaSessionStartedAt()) {
-        sessionStorage.setItem(PWA_SESSION_STARTED_KEY, String(Date.now()));
-      }
-    } catch (e) { }
-  }
-
-  function renderSessionExpiredGate() {
-    pendingInstalledLoginReveal = false;
-    hideHomeSplashIndicator();
-    try {
-      if (window.BTCA_LEVEL3 && window.BTCA_LEVEL3.unmount) window.BTCA_LEVEL3.unmount();
-    } catch (e) { }
-    document.body.classList.remove("btca-level1-mode", "btca-level3-mode", "btca-allow-landscape");
-    document.body.classList.add("btca-installed-mode");
-    var root = document.getElementById("root");
-    if (root) {
-      root.innerHTML =
-        '<main class="app btca-session-expired" aria-live="assertive">' +
-        '<section class="auth-gate btca-session-expired__gate" style="display:block;padding:2rem 1.25rem;max-width:28rem;margin:20vh auto 0;text-align:center">' +
-        '<p class="auth-gate__title btca-session-expired__title">' +
-        escapeHtml(PWA_SESSION_EXPIRED_TITLE) +
-        "</p>" +
-        '<p class="auth-gate__hint btca-session-expired__body">' +
-        escapeHtml(PWA_SESSION_EXPIRED_MSG) +
-        "</p></section></main>";
-    }
-    try {
-      window.close();
-    } catch (e) { }
-  }
-
-  function lockPwaSessionExpired() {
-    if (!isStandalone()) return;
-    try {
-      sessionStorage.setItem(PWA_SESSION_EXPIRED_KEY, "1");
-    } catch (e) { }
-    clearLaunchUnlock();
-    renderSessionExpiredGate();
-  }
-
-  function enforcePwaSessionLimit() {
-    if (!isStandalone()) return false;
-    if (!isPwaSessionTimedOut()) return false;
-    lockPwaSessionExpired();
-    return true;
-  }
-
-  function startPwaSessionWatch() {
-    if (!isStandalone()) return;
-    if (pwaSessionWatchTimer) return;
-    enforcePwaSessionLimit();
-    pwaSessionWatchTimer = window.setInterval(function () {
-      enforcePwaSessionLimit();
-    }, 60000);
-    document.addEventListener(
-      "visibilitychange",
-      function () {
-        if (document.visibilityState === "visible") enforcePwaSessionLimit();
-      },
-      false
-    );
-    window.addEventListener(
-      "pageshow",
-      function () {
-        enforcePwaSessionLimit();
-      },
-      false
-    );
-  }
-
   function isLaunchUnlocked() {
     try {
-      // Лимит 12 ч без смахивания: дальше только ручной перезапуск.
-      if (isStandalone() && isPwaSessionTimedOut()) return false;
       // Вкладка после успешного входа (sessionStorage сбрасывается при закрытии вкладки / перезагрузке в Safari).
       if (sessionStorage.getItem(LICENSE_LAUNCH_KEY) === "1") return true;
       // Только установленный PWA: можно восстановить по session token без повторного входа.
@@ -5795,8 +5684,6 @@
   }
 
   function bootstrapStandaloneShell(mediaReady) {
-    // Уже истекшие 12 ч — только экран сессии, без сетевого boot.
-    if (enforcePwaSessionLimit()) return Promise.resolve();
     // Не вспыхивать форму/gate до конца проверок.
     hideInstalledAuthGate();
     // Холодный старт / после смахивания: splash + device_id / подписка / дата версии.
@@ -5824,13 +5711,9 @@
         return runSplashBootChecks();
       })
       .then(function (check) {
-        if (enforcePwaSessionLimit()) return;
         if (check && check.ok) {
-          markPwaSessionStarted();
-          startPwaSessionWatch();
-          if (enforcePwaSessionLimit()) return;
           if (!readAppPreparedState()) markAppPrepared();
-      discardStaleRuntimeModules();
+          discardStaleRuntimeModules();
           renderInstalledHome({ preserveSplash: true });
           return preloadAppModulesForHome().then(function () {
             ensureUpdateAvailableHint();
@@ -5868,8 +5751,6 @@
         startIosOfflinePreparation();
       };
     }
-    // visibilitychange: без сетевых проверок лицензии — только лимит сессии 12 ч.
-    if (isStandalone()) startPwaSessionWatch();
     window.addEventListener("online", function () {
       syncAccountLinkOnlineState();
     });
