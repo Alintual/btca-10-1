@@ -3661,18 +3661,26 @@ body.btca-apple-comfort .btca-l1-ok-input {
   transform: translateY(calc(-3rem / 17));
 }
 
+.btca-l1-pick__gal {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 1;
+}
+
 .btca-l1-pick--consumed {
   border-color: rgba(17, 24, 39, 0.12);
   background: #e2ecee;
 }
 
-/* Как Android pickBtnTextConsumed и как «Записать» disabled: и иконка, и подпись. */
+/* Активное упражнение: gal.png полноцветная + «Активно» чёрным (без подсерения). */
 .btca-l1-pick--consumed .btca-l1-pick__icon {
-  opacity: 0.55;
+  opacity: 1;
 }
 
 .btca-l1-pick--consumed .btca-l1-pick__text {
-  color: rgba(17, 24, 39, 0.55);
+  color: #000000;
 }
 
 .btca-l1-card-image-btn {
