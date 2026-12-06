@@ -3666,6 +3666,11 @@ body.btca-apple-comfort .btca-l1-ok-input {
   background: #e2ecee;
 }
 
+/* Как Android pickBtnTextConsumed и как «Записать» disabled: и иконка, и подпись. */
+.btca-l1-pick--consumed .btca-l1-pick__icon {
+  opacity: 0.55;
+}
+
 .btca-l1-pick--consumed .btca-l1-pick__text {
   color: rgba(17, 24, 39, 0.55);
 }
