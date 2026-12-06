@@ -3674,8 +3674,12 @@ body.btca-apple-comfort .btca-l1-ok-input {
   background: #e2ecee;
 }
 
-/* Активное упражнение: gal.png полноцветная + «Активно» чёрным (без подсерения). */
+/* Активное: gal.png как Инфо в шапке (22), по вертикали по центру «Активно». */
+.btca-l1-nav .btca-l1-pick--consumed .btca-l1-pick__icon,
 .btca-l1-pick--consumed .btca-l1-pick__icon {
+  width: calc(22rem / 17);
+  height: calc(22rem / 17);
+  transform: none;
   opacity: 1;
 }
 
