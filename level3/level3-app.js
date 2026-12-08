@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.190";
+  var VERSION = "10.1.192";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -3899,31 +3899,12 @@
     });
   }
 
-  /** Активное упражнение: gal.png + «Активно» (чёрный), без подсерения. */
-  function setNavPickButtonConsumed(btn, consumed) {
-    if (!btn) return;
-    btn.classList.toggle("btca-l1-pick--consumed", consumed);
-    btn.disabled = consumed;
-    var icon = btn.querySelector(".btca-l1-pick__icon");
-    var text = btn.querySelector(".btca-l1-pick__text");
-    if (icon) {
-      if (consumed) {
-        icon.innerHTML =
-          '<img class="btca-l1-pick__gal" src="' +
-          escapeHtml(brandingUrl(BRANDING_GAL)) +
-          '" alt="" draggable="false">';
-      } else {
-        icon.textContent = "🎯";
-      }
-    }
-    if (text) text.textContent = consumed ? "Активно" : "Выбрать";
-  }
-
   function syncNavPickButtons(content) {
     content.querySelectorAll("[data-btca-nav-pick]").forEach(function (btn) {
       var value = btn.getAttribute("data-btca-nav-pick");
       var consumed = state.ui.exerciseValue === value;
-      setNavPickButtonConsumed(btn, consumed);
+      btn.classList.toggle("btca-l1-pick--consumed", consumed);
+      btn.disabled = consumed;
     });
   }
 
@@ -3956,7 +3937,8 @@
       var pick = event.target.closest("[data-btca-nav-pick]");
       if (pick && !pick.disabled) {
         var pickValue = pick.getAttribute("data-btca-nav-pick");
-        setNavPickButtonConsumed(pick, true);
+        pick.classList.add("btca-l1-pick--consumed");
+        pick.disabled = true;
         if (state.pickTimer) window.clearTimeout(state.pickTimer);
         state.pickTimer = window.setTimeout(function () {
           var sec = sectionKeyForExerciseValue(pickValue);
@@ -3974,8 +3956,8 @@
       if (!frame) return;
       if (state.ui.nav.exerciseFilterKey !== NAV_FILTER_ALL) return;
       applyNavExerciseFilterChange(content, frame.getAttribute("data-btca-nav-card-value"), {
-        sectionKey: state.ui.nav.sectionKey || NAV_SECTION_FILTER_ALL,
-        filterKey: state.ui.nav.exerciseFilterKey || NAV_FILTER_ALL,
+        sectionKey: state.ui.nav.sectionKey,
+        filterKey: state.ui.nav.exerciseFilterKey,
       });
     });
   }

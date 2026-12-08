@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.229:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.229:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.231:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.231:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -54,8 +54,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.190";
-  var LEVEL3_MODULE_VERSION = "10.1.190";
+  var LEVEL1_MODULE_VERSION = "10.1.192";
+  var LEVEL3_MODULE_VERSION = "10.1.192";
 
   var CORE_REL_PATHS = [
     "",
@@ -1104,6 +1104,12 @@
     if (iosSmall) iosSmall.textContent = "Загрузить все данные для offline";
     ios.onclick = function (event) {
       if (event) event.preventDefault();
+      var menu = document.querySelector(".platform-menu");
+      if (menu) {
+        menu.querySelectorAll(".platform-group .platform-button").forEach(function (el) {
+          el.classList.toggle("platform-button--selected", el === ios);
+        });
+      }
       startIosOfflinePreparation();
     };
     return ios;
@@ -3488,7 +3494,7 @@
       !readStoredPackageReleaseDate();
     // Windows: первая сборка персонального EXE может занять дольше обычного API-таймаута 20с.
     var claimTimeoutMs =
-      platformKey === "windows" ? 180000 : platformKey === "smart" ? 120000 : 20000;
+      platformKey === "windows" ? 180000 : 20000;
     return licensePost(
       "/v1/downloads/claim",
       {
@@ -3852,7 +3858,7 @@
 
   function wirePlatformMenuWithDownloadLinks(links) {
     links = links || readStoredDownloadLinks();
-    var hasAny = Boolean(links.pwa || links.android || links.windows || links.smart);
+    var hasAny = Boolean(links.pwa || links.android || links.windows);
     if (!hasAny) {
       ensurePlatformDownloadHint(false);
       return;
@@ -3865,7 +3871,13 @@
 
     var android = menu.querySelector(".platform-button--android");
     var windows = menu.querySelector(".platform-button--windows");
-    var smart = menu.querySelector(".platform-button--smart");
+
+    function markPlatformButtonSelected(btn) {
+      if (!menu || !btn) return;
+      menu.querySelectorAll(".platform-group .platform-button").forEach(function (el) {
+        el.classList.toggle("platform-button--selected", el === btn);
+      });
+    }
 
     function androidInstallGuidanceHtml() {
       return (
@@ -3878,13 +3890,6 @@
       return (
         '<p class="hint">Запустите скачанный файл BTCA-Windows-10.1-Setup.exe и установите приложение по шагам мастера (папка, ярлык).</p>' +
         '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если на ПК уже установлена предыдущая версия 10.1, перед установкой новой закройте старое приложение.</p>'
-      );
-    }
-
-    function smartInstallGuidanceHtml() {
-      return (
-        '<p class="hint">Скопируйте APK на USB-накопитель и установите на Android TV / Smart TV через «Проводник» (или ADB). Приложение: BTCA-Android TV 10.1.</p>' +
-        '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если на приставке уже установлена предыдущая версия, перед установкой удалите её.</p>'
       );
     }
 
@@ -3905,16 +3910,6 @@
         '<div class="progress" aria-label="Прогресс загрузки EXE"><div class="progress__bar" style="width:' + pct + '%"></div></div>' +
         '<p class="prepare-status prepare-status--running">' + escapeHtml(message) + "</p>" +
         (done ? windowsInstallGuidanceHtml() : "")
-      );
-    }
-
-    function renderSmartDownloadProgress(percent, message, done) {
-      var pct = Math.max(0, Math.min(100, Math.round(percent)));
-      setPanel(
-        '<div class="ios-panel__header"><span>Android TV</span><span>' + pct + "%</span></div>" +
-        '<div class="progress" aria-label="Прогресс загрузки Smart APK"><div class="progress__bar" style="width:' + pct + '%"></div></div>' +
-        '<p class="prepare-status prepare-status--running">' + escapeHtml(message) + "</p>" +
-        (done ? smartInstallGuidanceHtml() : "")
       );
     }
 
@@ -3995,10 +3990,6 @@
 
     function downloadExeWithRealProgress(url, onProgress) {
       return downloadBinaryWithRealProgress(url, "BTCA-Windows-10.1-Setup.exe", "EXE", onProgress);
-    }
-
-    function downloadSmartApkWithRealProgress(url, onProgress) {
-      return downloadBinaryWithRealProgress(url, "BTCA-Android TV 10.1.apk", "APK", onProgress);
     }
 
     function startAndroidApkDownload(btn, href) {
@@ -4100,55 +4091,6 @@
         });
     }
 
-    function startSmartApkDownload(btn, href) {
-      var small = btn.querySelector("small");
-      btn.disabled = true;
-      if (small) small.textContent = "Подготовка скачивания...";
-      renderSmartDownloadProgress(0, "Идёт подготовка к загрузке...", false);
-
-      claimPlatformDownload("smart", "Android TV")
-        .then(function (data) {
-          var url = String((data && data.download_url) || href || "").trim();
-          if (!url) {
-            throw new Error("Сервер не выдал ссылку на Smart APK. Обновите страницу и повторите.");
-          }
-          if (data && data.download_url) {
-            try {
-              var stored = readStoredDownloadLinks() || {};
-              stored.smart = url;
-              sessionStorage.setItem(LICENSE_DOWNLOAD_LINKS_KEY, JSON.stringify(stored));
-            } catch (e) { }
-          }
-          if (small) small.textContent = "Скачивание....";
-          renderSmartDownloadProgress(0, "Идёт подготовка к загрузке...", false);
-          return downloadSmartApkWithRealProgress(url, function (pct) {
-            renderSmartDownloadProgress(pct, "Идёт подготовка к загрузке...", false);
-            if (small) small.textContent = "Скачивание....";
-          });
-        })
-        .then(function (result) {
-          saveBlobToDevice(result.blob, result.filename || "BTCA-Android TV 10.1.apk");
-          renderSmartDownloadProgress(
-            100,
-            "Дистрибутив готов для загрузки на устройство.",
-            true
-          );
-          if (small) small.textContent = "Скачано";
-          btn.disabled = false;
-        })
-        .catch(function (error) {
-          btn.disabled = false;
-          if (small) small.textContent = "Скачать дистрибутив APK";
-          showDownloadLimitWarning(
-            localizeUserFacingError(error, "Не удалось скачать Smart APK. Повторите попытку.")
-          );
-          renderInfo(
-            "Android TV",
-            localizeUserFacingError(error, "Не удалось скачать Smart APK. Повторите попытку.")
-          );
-        });
-    }
-
     function bindClaimThenOpen(el, platform, href, label) {
       if (!el || !href) return;
       var btn = replaceWithPlatformButton(el);
@@ -4158,6 +4100,7 @@
       btn.onclick = function (event) {
         if (event) event.preventDefault();
         clearDownloadLimitWarning();
+        markPlatformButtonSelected(btn);
         if (platform === "android") {
           if (!isAndroidDevice() && !isDebugAndroidMode()) {
             renderInfo(
@@ -4180,11 +4123,6 @@
           startWindowsExeDownload(btn, href);
           return;
         }
-        if (platform === "smart") {
-          // Скачивание с ПК для установки на приставку по USB — без ограничения по UA.
-          startSmartApkDownload(btn, href);
-          return;
-        }
         btn.disabled = true;
         claimPlatformDownload(platform, platform.toUpperCase())
           .then(function () {
@@ -4204,9 +4142,6 @@
     }
     if (windows && links.windows) {
       bindClaimThenOpen(windows, "windows", links.windows, "Скачать дистрибутив EXE");
-    }
-    if (smart && links.smart) {
-      bindClaimThenOpen(smart, "smart", links.smart, "Скачать дистрибутив APK");
     }
 
     // iOS: слот устройства при нажатии, без авто-claim при показе меню.

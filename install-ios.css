@@ -1158,6 +1158,21 @@ body.btca-apple-comfort .platform-button.platform-button--account {
   color: #dcecef;
 }
 
+/* После выбора варианта — серая рамка как у подписи small, не малиновая. */
+.platform-group .platform-button.platform-button--selected,
+.platform-group .platform-button.platform-button--selected:focus-visible,
+.platform-group .platform-button.platform-button--selected:active:not(:disabled) {
+  border-color: #dcecef;
+  background: rgba(12, 36, 45, 0.58);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .platform-group .platform-button.platform-button--selected:hover {
+    border-color: #dcecef;
+    background: rgba(12, 36, 45, 0.58);
+  }
+}
+
 /* :hover только на desktop — иначе iOS/PWA первый тап «липнет» зелёным контуром без click. */
 .platform-button:focus-visible,
 .platform-button:active:not(:disabled) {
