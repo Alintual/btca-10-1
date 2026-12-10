@@ -2,15 +2,15 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.234:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.234:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.235:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.235:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
   var INSTALL_SESSION_KEY = "btca10-web:install-session";
   var OFFLINE_PREP_SESSION_KEY = "btca10-web:offline-prep-active";
   var PWA_TARGET_SESSION_KEY = "btca10-web:pwa-target";
-  var MAC_PWA_SHORTCUT_NAME = "BTCA-Mac 10.1";
+  var MAC_PWA_SHORTCUT_NAME = "BTCA-macOS 10.1";
   var META_RELOAD_SESSION_KEY = "btca10-web:meta-reload";
   var APPLIED_SHELL_KEY = "btca10-web:applied-shell";
   var CACHE_NAME_PREFIX = "btca10-web-";
@@ -23,10 +23,13 @@
   var IOS_TYPO_TABLET_BODY_PX = 21;
   var IMAGE_RE = /\.(jpe?g|png|gif|webp|bmp|avif)$/i;
   var OFFLINE_PREPARE_URL = "/btca-10-1/";
-  var ABOUT_HEADING = "Проект BTCA-mobile v.10.1";
-  var ABOUT_MAIN_TEXT =
+  var ABOUT_MOBILE_HEADING = "Проект BTCA-mobile v.10.1";
+  var ABOUT_DESKTOP_HEADING = "Проект BTCA-desktop v.10.1";
+  var ABOUT_MOBILE_MAIN_TEXT =
     "Приложения проекта разработаны для локальной установки на мобильных устройствах, типа смартфон или планшет с операционными системами Android или iOS/iPadOS и рассчитаны для обучения и тренировки учеников по Системе тренировок БТКА с уровнем подготовки «Уровень 3 — Продвинутый» (Комплект 2 комплекса БТКА).";
-  var ABOUT_POST_TEXT =
+  var ABOUT_DESKTOP_MAIN_TEXT =
+    "Приложения проекта разработаны для локальной установки на ПК и ноутбуке с операционными системами Windows и macOS и рассчитаны для обучения и тренировки учеников по Системе тренировок БТКА с уровнем подготовки «Уровень 3 — Продвинутый» (Комплект 2 комплекса БТКА).";
+  var ABOUT_MOBILE_POST_TEXT =
     "*****\n" +
     "БТКА (Бильярдный Тренировочный Комплекс Абриколь) — это учебно-тренировочный программный комплекс, предназначенный для комплексного обучения игре на русском бильярде, выработки и закрепления практических навыков ведения бильярдной игры в Пирамиду, как самостоятельно, так и с тренером, с применением современных методик и технологий.\n" +
     "Тренировочный комплекс БТКА в сочетании с уникальной Методологией обучения составляют общую Систему тренировок БТКА школы русского бильярда «Абриколь» г. Красноярск.\n" +
@@ -55,9 +58,38 @@
     "\nОсновные характеристики версии 10.1 «Уровень 3 — Продвинутый»:\n" +
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
+  var ABOUT_DESKTOP_POST_TEXT =
+    "*****\n" +
+    "БТКА (Бильярдный Тренировочный Комплекс Абриколь) — это учебно-тренировочный программный комплекс, предназначенный для комплексного обучения игре на русском бильярде, выработки и закрепления практических навыков ведения бильярдной игры в Пирамиду, как самостоятельно, так и с тренером, с применением современных методик и технологий.\n" +
+    "Тренировочный комплекс БТКА в сочетании с уникальной Методологией обучения составляют общую Систему тренировок БТКА школы русского бильярда «Абриколь» г. Красноярск.\n" +
+    "<a href=\"https://cloud.mail.ru/public/sujN/mpE8mr6aW\">Методика обучения</a> (pdf).\n" +
+    "\n*****\n" +
+    "В состав проекта входят два Приложения — BTCA-Windows 10.1 (дистрибутив .exe) и BTCA-macOS 10.1 (пакет оффлайн PWA).\n" +
+    "Приложения устанавливаются через web-страницу <a href=\"https://clc.li/btca-10-1\">Загрузчик БТКА 10.1</a> при условии регистрации персонального аккаунта и активации подписки.\n" +
+    "Для регистрации аккаунта требуется:\n" +
+    "1. Логин.\n" +
+    "2. Пароль.\n" +
+    "3.  E-mail – по желанию.\n" +
+    "Стандартные условия подписки:\n" +
+    "•  Срок — от 1 года.\n" +
+    "•  Количество устройств — 6.\n" +
+    "•  Стоимость — по согласованию.\n" +
+    "\n*** Служба поддержки проекта — <a href=\"mailto:interual@gmail.com\">interual@gmail.com</a>.\n" +
+    "\nСсылки для загрузки и установки Приложений являются персональными и привязываются к аккаунту и конкретному устройству!\n" +
+    "Для работы Приложений требуется сеть Интернет (режим онлайн) ТОЛЬКО при загрузке, установке/переустановке, после перезапуска Приложений. В режиме работы с Интернет происходит верификация: аккаунта, самого устройства и активность подписки. Во всех других случаях, Приложения полностью функциональны в режиме работы оффлайн.\n" +
+    "*** Режимы работы онлайн/оффлайн переключаются автоматически.\n" +
+    "\nКаждое Приложение:\n" +
+    "•  Содержит специфический (соответствующий уровню подготовки) набор упражнений, задач и тестов (в графическом виде), ранжированных по принципу - \"от простого к сложному\", и сгруппированных в тематические разделы по видам тренировок;\n" +
+    "•  Включает необходимые инструкции, методическую и справочную информацию;\n" +
+    "•  Обеспечивает возможность ввода, хранения и обработки результатов прогресса выполнения учеником практических заданий для последующего статистического анализа с использованием локальной Базы данных;\n" +
+    "•  Имеет весь необходимый функционал и автоматизацию, а также интуитивно-понятный интерфейс, что способствует осуществлению полноценного, эффективного тренировочного процесса в комфортных условиях.\n" +
+    "\n*** При клике по иконке {{INFO_ICON}} открывается полное описание функционала.\n" +
+    "\nОсновные характеристики версии 10.1 «Уровень 3 — Продвинутый»:\n" +
+    "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
+    "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.195";
-  var LEVEL3_MODULE_VERSION = "10.1.195";
+  var LEVEL1_MODULE_VERSION = "10.1.196";
+  var LEVEL3_MODULE_VERSION = "10.1.196";
 
   var CORE_REL_PATHS = [
     "",
@@ -977,6 +1009,22 @@
   function isPwaTargetDevice() {
     if (isDebugAppleMode()) return true;
     return readPwaTarget() === "mac" ? isMacDesktop() : isAppleMobile();
+  }
+
+  function useDesktopAboutText() {
+    return isMacDesktop() || readPwaTarget() === "mac";
+  }
+
+  function aboutHeading() {
+    return useDesktopAboutText() ? ABOUT_DESKTOP_HEADING : ABOUT_MOBILE_HEADING;
+  }
+
+  function aboutMainText() {
+    return useDesktopAboutText() ? ABOUT_DESKTOP_MAIN_TEXT : ABOUT_MOBILE_MAIN_TEXT;
+  }
+
+  function aboutPostText() {
+    return useDesktopAboutText() ? ABOUT_DESKTOP_POST_TEXT : ABOUT_MOBILE_POST_TEXT;
   }
 
   function isAndroidDevice() {
@@ -2313,10 +2361,10 @@
       '<span aria-hidden="true"></span>' +
       "</header>" +
       '<section class="btca-about-content">' +
-      '<h1>' + escapeHtml(ABOUT_HEADING) + "</h1>" +
-      '<p>' + renderRichText(ABOUT_MAIN_TEXT.trim()) + "</p>" +
+      '<h1>' + escapeHtml(aboutHeading()) + "</h1>" +
+      '<p>' + renderRichText(aboutMainText().trim()) + "</p>" +
       '<div class="btca-about-spacer"></div>' +
-      '<p>' + renderRichText(ABOUT_POST_TEXT.trim()) + "</p>" +
+      '<p>' + renderRichText(aboutPostText().trim()) + "</p>" +
       "</section>" +
       "</main>";
     function goBackAbout() {
