@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.235:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.235:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.236:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.236:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.196";
-  var LEVEL3_MODULE_VERSION = "10.1.196";
+  var LEVEL1_MODULE_VERSION = "10.1.197";
+  var LEVEL3_MODULE_VERSION = "10.1.197";
 
   var CORE_REL_PATHS = [
     "",
@@ -968,7 +968,7 @@
 
   function getEls() {
     return {
-      button: document.getElementById(readPwaTarget() === "mac" ? "btca-static-mac" : "btca-static-ios"),
+      button: document.getElementById("btca-static-ios"),
       panel: document.getElementById("btca-static-ios-panel"),
     };
   }
@@ -1025,6 +1025,11 @@
 
   function aboutPostText() {
     return useDesktopAboutText() ? ABOUT_DESKTOP_POST_TEXT : ABOUT_MOBILE_POST_TEXT;
+  }
+
+  /** Метка устройства в License/админке: iOS/PWA или macOS/PWA (platform всегда pwa). */
+  function pwaDeviceLabel() {
+    return isMacDesktop() || readPwaTarget() === "mac" ? "macOS/PWA" : "iOS/PWA";
   }
 
   function isAndroidDevice() {
@@ -1251,7 +1256,7 @@
     }
     clearDownloadLimitWarning();
     var links = readStoredDownloadLinks();
-    claimPlatformDownload("pwa", isMac ? "macOS/PWA" : "iOS/PWA")
+    claimPlatformDownload("pwa", pwaDeviceLabel())
       .then(function () {
         if (btn) {
           var smallReady = btn.querySelector("small");
@@ -4649,7 +4654,7 @@
           auth_by_email_otp: wantOtp,
           device_id: deviceId,
           platform: "pwa",
-          device_label: "Устройство регистрации",
+          device_label: pwaDeviceLabel(),
         }).then(function (data) {
           storeLoginPrefs(data.login || login, data.auth_by_email_otp);
           if (data.auth_by_email_otp) {
@@ -4658,7 +4663,7 @@
               device_id: deviceId,
               platform: "pwa",
               app_version: "10.1",
-              device_label: "PWA",
+              device_label: pwaDeviceLabel(),
             }).then(function (otpData) {
               return { __otp: true, data: otpData };
             });
@@ -4686,7 +4691,7 @@
               device_id: deviceId,
               platform: "pwa",
               app_version: "10.1",
-              device_label: "PWA",
+              device_label: pwaDeviceLabel(),
             }).then(function (otpData) {
               return { __otp: true, data: otpData };
             });
@@ -5275,7 +5280,7 @@
       device_id: getLicenseDeviceId() || "",
       platform: "pwa",
       app_version: PACKAGE_APP_VERSION,
-      device_label: "iOS/PWA",
+      device_label: pwaDeviceLabel(),
       version_date: "",
       hardware_hash: "",
     })
