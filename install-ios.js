@@ -2,13 +2,16 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.231:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.231:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.232:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.232:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
   var INSTALL_SESSION_KEY = "btca10-web:install-session";
   var OFFLINE_PREP_SESSION_KEY = "btca10-web:offline-prep-active";
+  var PWA_TARGET_SESSION_KEY = "btca10-web:pwa-target";
+  var MAC_PWA_ENABLED_KEY = "btca10-web:mac-pwa-enabled";
+  var MAC_PWA_SHORTCUT_NAME = "BTCA-Mac 10.1";
   var META_RELOAD_SESSION_KEY = "btca10-web:meta-reload";
   var APPLIED_SHELL_KEY = "btca10-web:applied-shell";
   var CACHE_NAME_PREFIX = "btca10-web-";
@@ -54,8 +57,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.192";
-  var LEVEL3_MODULE_VERSION = "10.1.192";
+  var LEVEL1_MODULE_VERSION = "10.1.193";
+  var LEVEL3_MODULE_VERSION = "10.1.193";
 
   var CORE_REL_PATHS = [
     "",
@@ -934,7 +937,7 @@
 
   function getEls() {
     return {
-      button: document.getElementById("btca-static-ios"),
+      button: document.getElementById(readPwaTarget() === "mac" ? "btca-static-mac" : "btca-static-ios"),
       panel: document.getElementById("btca-static-ios-panel"),
     };
   }
@@ -947,6 +950,49 @@
 
   function isDebugAppleMode() {
     return new URLSearchParams(window.location.search).get("debugApple") === "1";
+  }
+
+  function isMacDesktop() {
+    var ua = navigator.userAgent || "";
+    return /Macintosh|Mac OS X/.test(ua) && !isAppleMobile();
+  }
+
+  /** Кнопка macOS скрыта, пока не включена ссылкой ?debugMac=1 (выключить — ?debugMac=0). */
+  function isMacPwaEnabled() {
+    var flag = null;
+    try {
+      flag = new URLSearchParams(window.location.search).get("debugMac");
+    } catch (_) { }
+    try {
+      if (flag === "1") localStorage.setItem(MAC_PWA_ENABLED_KEY, "1");
+      else if (flag === "0") localStorage.removeItem(MAC_PWA_ENABLED_KEY);
+      return localStorage.getItem(MAC_PWA_ENABLED_KEY) === "1";
+    } catch (_) {
+      return flag === "1";
+    }
+  }
+
+  function readPwaTarget() {
+    try {
+      var stored = sessionStorage.getItem(PWA_TARGET_SESSION_KEY);
+      if (stored === "mac" || stored === "ios") return stored;
+    } catch (_) { }
+    return isMacDesktop() ? "mac" : "ios";
+  }
+
+  function setPwaTarget(target) {
+    try {
+      sessionStorage.setItem(PWA_TARGET_SESSION_KEY, target === "mac" ? "mac" : "ios");
+    } catch (_) { }
+  }
+
+  function pwaTargetTitle() {
+    return readPwaTarget() === "mac" ? "macOS" : "iOS/iPadOS";
+  }
+
+  function isPwaTargetDevice() {
+    if (isDebugAppleMode()) return true;
+    return readPwaTarget() === "mac" ? isMacDesktop() : isAppleMobile();
   }
 
   function isAndroidDevice() {
@@ -1115,29 +1161,73 @@
     return ios;
   }
 
+  function ensureMacPrepareButton(macEl) {
+    var mac = replaceWithPlatformButton(macEl || document.getElementById("btca-static-mac"));
+    if (!mac) return null;
+    if (!isMacPwaEnabled()) {
+      mac.setAttribute("hidden", "hidden");
+      return mac;
+    }
+    mac.removeAttribute("hidden");
+    if (isMacDesktop()) {
+      var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (meta) meta.setAttribute("content", MAC_PWA_SHORTCUT_NAME);
+    }
+    var macSmall = mac.querySelector("small");
+    if (macSmall) macSmall.textContent = "Загрузить все данные для offline";
+    mac.onclick = function (event) {
+      if (event) event.preventDefault();
+      var menu = document.querySelector(".platform-menu");
+      if (menu) {
+        menu.querySelectorAll(".platform-group .platform-button").forEach(function (el) {
+          el.classList.toggle("platform-button--selected", el === mac);
+        });
+      }
+      startMacOfflinePreparation();
+    };
+    return mac;
+  }
+
   function startIosOfflinePreparation() {
-    var ios = document.getElementById("btca-static-ios");
-    // Не на Apple — только сообщение, без claim / ID устройства в админке.
-    if (!isAppleMobile() && !isDebugAppleMode()) {
-      if (ios) ios.disabled = false;
+    startApplePwaOfflinePreparation("ios");
+  }
+
+  function startMacOfflinePreparation() {
+    startApplePwaOfflinePreparation("mac");
+  }
+
+  function startApplePwaOfflinePreparation(target) {
+    var isMac = target === "mac";
+    setPwaTarget(target);
+    var title = pwaTargetTitle();
+    var btn = document.getElementById(isMac ? "btca-static-mac" : "btca-static-ios");
+    var restoreButton = function () {
+      if (isMac) ensureMacPrepareButton(btn);
+      else ensureIosPrepareButton(btn);
+    };
+    // Не то устройство — только сообщение, без claim / ID устройства в админке.
+    if (!isPwaTargetDevice()) {
+      if (btn) btn.disabled = false;
       renderInfo(
-        "iOS/iPadOS",
-        "Вы открыли страницу не на устройстве Apple. Для iOS/iPadOS откройте эту ссылку в Safari на iPhone или iPad."
+        title,
+        isMac
+          ? "Вы открыли страницу не на Mac. Для macOS откройте эту ссылку в Safari (macOS 14+) или Chrome на компьютере Mac."
+          : "Вы открыли страницу не на устройстве Apple. Для iOS/iPadOS откройте эту ссылку в Safari на iPhone или iPad."
       );
-      ensureIosPrepareButton(ios);
+      restoreButton();
       return;
     }
-    if (ios) {
-      ios.disabled = true;
-      var small = ios.querySelector("small");
+    if (btn) {
+      btn.disabled = true;
+      var small = btn.querySelector("small");
       if (small) small.textContent = "Подготовка скачивания...";
     }
     clearDownloadLimitWarning();
     var links = readStoredDownloadLinks();
-    claimPlatformDownload("pwa", "iOS/PWA")
+    claimPlatformDownload("pwa", isMac ? "macOS/PWA" : "iOS/PWA")
       .then(function () {
-        if (ios) {
-          var smallReady = ios.querySelector("small");
+        if (btn) {
+          var smallReady = btn.querySelector("small");
           if (smallReady) smallReady.textContent = "Открываю доступ к пакету...";
         }
         return probePackageAccess().then(function (hasAccess) {
@@ -1146,20 +1236,21 @@
         });
       })
       .then(function (ready) {
-        if (ios) ios.disabled = false;
+        if (btn) btn.disabled = false;
         if (!ready) {
           renderInfo(
-            "iOS/iPadOS",
-            "Не удалось открыть доступ к пакету. Обновите страницу, снова введите код и сразу нажмите iOS."
+            title,
+            "Не удалось открыть доступ к пакету. Обновите страницу, снова введите код и сразу нажмите " +
+              (isMac ? "macOS" : "iOS") + "."
           );
-          ensureIosPrepareButton(ios);
+          restoreButton();
           return;
         }
         prepareOffline();
       })
       .catch(function (error) {
-        if (ios) ios.disabled = false;
-        ensureIosPrepareButton(ios);
+        if (btn) btn.disabled = false;
+        restoreButton();
         showDownloadLimitWarning(
           localizeUserFacingError(error, "Не удалось начать скачивание. Повторите попытку.")
         );
@@ -2107,6 +2198,14 @@
 
   function iosInstallGuidanceHtml() {
     var name = resolvePwaShortcutName();
+    if (readPwaTarget() === "mac") {
+      return (
+        '<p class="hint">Offline-пакет подготовлен, далее нужно установить приложение ' +
+        escapeHtml(name) +
+        ' - в Safari: Файл → Добавить в Dock (macOS 14+); в Chrome/Edge: значок «Установить» в адресной строке.</p>' +
+        '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если приложение уже добавлено в Dock, то для корректной работы следует удалить его из папки «Программы» (~/Applications), а затем перезагрузить страницу и повторить загрузку.</p>'
+      );
+    }
     return (
       '<p class="hint">Offline-пакет подготовлен, далее нужно установить ярлык приложения ' +
       escapeHtml(name) +
@@ -2144,7 +2243,7 @@
       return;
     }
     setPanel(
-      '<div class="ios-panel__header"><span>iOS/iPadOS</span><span>100%</span></div>' +
+      '<div class="ios-panel__header"><span>' + escapeHtml(pwaTargetTitle()) + '</span><span>100%</span></div>' +
       '<div class="progress" aria-label="Прогресс offline-подготовки"><div class="progress__bar" style="width:100%"></div></div>' +
       '<p class="prepare-status prepare-status--ready">Готово для offline.</p>' +
       iosInstallGuidanceHtml()
@@ -4144,8 +4243,9 @@
       bindClaimThenOpen(windows, "windows", links.windows, "Скачать дистрибутив EXE");
     }
 
-    // iOS: слот устройства при нажатии, без авто-claim при показе меню.
+    // iOS/macOS: слот устройства при нажатии, без авто-claim при показе меню.
     ensureIosPrepareButton(document.getElementById("btca-static-ios"));
+    ensureMacPrepareButton(document.getElementById("btca-static-mac"));
   }
 
   function showPlatformMenuUnlocked() {
@@ -5212,7 +5312,7 @@
       "Не удалось подготовить offline. Обновите страницу и повторите."
     );
     setPanel(
-      '<div class="ios-panel__header"><span>Ошибка iOS/iPadOS</span></div>' +
+      '<div class="ios-panel__header"><span>Ошибка ' + escapeHtml(pwaTargetTitle()) + '</span></div>' +
       '<p class="prepare-status prepare-status--error">' + escapeHtml(msg) + "</p>"
     );
   }
@@ -5220,10 +5320,11 @@
   function setButtonState(isRunning, label) {
     var button = getEls().button;
     if (!button) return;
+    var platformClass = readPwaTarget() === "mac" ? "platform-button--mac" : "platform-button--ios";
     button.disabled = isRunning;
     button.className = isRunning
-      ? "platform-button platform-button--ios platform-button--pending"
-      : "platform-button platform-button--ios";
+      ? "platform-button " + platformClass + " platform-button--pending"
+      : "platform-button " + platformClass;
 
     var small = button.querySelector("small");
     if (small) small.textContent = label;
@@ -5269,7 +5370,7 @@
   function resolveProgressCallback(onProgress) {
     if (typeof onProgress === "function") return onProgress;
     return function (percent, message) {
-      renderProgress("Подготовка iOS/iPadOS", percent, message);
+      renderProgress("Подготовка " + pwaTargetTitle(), percent, message);
     };
   }
 
@@ -5459,18 +5560,23 @@
       gateLoadingHome();
       return;
     }
-    if (!isAppleMobile() && !isDebugAppleMode()) {
-      renderInfo("iOS/iPadOS", "Вы открыли страницу не на устройстве Apple. Для iOS/iPadOS откройте эту ссылку в Safari на iPhone или iPad.");
+    if (!isPwaTargetDevice()) {
+      renderInfo(
+        pwaTargetTitle(),
+        readPwaTarget() === "mac"
+          ? "Вы открыли страницу не на Mac. Для macOS откройте эту ссылку в Safari (macOS 14+) или Chrome на компьютере Mac."
+          : "Вы открыли страницу не на устройстве Apple. Для iOS/iPadOS откройте эту ссылку в Safari на iPhone или iPad."
+      );
       return;
     }
 
     if (!window.isSecureContext) {
-      renderInfo("iOS/iPadOS", "Для подготовки offline-пакета откройте страницу через HTTPS.");
+      renderInfo(pwaTargetTitle(), "Для подготовки offline-пакета откройте страницу через HTTPS.");
       return;
     }
 
     if (!("serviceWorker" in navigator) || !("caches" in window)) {
-      renderInfo("iOS/iPadOS", "Этот браузер не поддерживает PWA offline-кэш.");
+      renderInfo(pwaTargetTitle(), "Этот браузер не поддерживает PWA offline-кэш.");
       return;
     }
 
@@ -5553,7 +5659,7 @@
     setButtonState(true, "Подготовка offline...");
 
     var report = function (pct, msg) {
-      renderProgress("Подготовка iOS/iPadOS", pct, msg);
+      renderProgress("Подготовка " + pwaTargetTitle(), pct, msg);
     };
 
     function revokePrepToken() {
