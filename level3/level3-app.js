@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.193";
+  var VERSION = "10.1.194";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -51,6 +51,102 @@
       if (dx >= SWIPE_DISTANCE_PX && handlers.onSwipeRight) handlers.onSwipeRight();
       else if (dx <= -SWIPE_DISTANCE_PX && handlers.onSwipeLeft) handlers.onSwipeLeft();
     }, { passive: true });
+    bindMouseSwipe(el, handlers);
+    bindTrackpadSwipe(el, handlers);
+  }
+
+  function isSwipeExcludedTarget(t) {
+    return !!(t && t.closest && t.closest("video, audio, button, a, input, select, textarea, [contenteditable]"));
+  }
+
+  /** Mac/ПК: перетаскивание мышью по горизонтали = свайп пальцем. */
+  function bindMouseSwipe(el, handlers) {
+    if (typeof window.PointerEvent !== "function") return;
+    var startX = 0;
+    var startY = 0;
+    var tracking = false;
+    var suppressClickUntil = 0;
+    el.addEventListener("pointerdown", function (event) {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      suppressClickUntil = 0;
+      if (isSwipeExcludedTarget(event.target)) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      tracking = true;
+    });
+    el.addEventListener("pointerup", function (event) {
+      if (!tracking || event.pointerType !== "mouse") return;
+      tracking = false;
+      var dx = event.clientX - startX;
+      var dy = event.clientY - startY;
+      if (Math.abs(dx) < SWIPE_DISTANCE_PX || Math.abs(dx) <= Math.abs(dy) * SWIPE_HORIZONTAL_DOMINANCE) return;
+      var handler = dx > 0 ? handlers.onSwipeRight : handlers.onSwipeLeft;
+      if (!handler) return;
+      suppressClickUntil = Date.now() + 400;
+      handler();
+    });
+    el.addEventListener("pointercancel", function () {
+      tracking = false;
+    });
+    el.addEventListener("click", function (event) {
+      if (Date.now() >= suppressClickUntil) return;
+      suppressClickUntil = 0;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    el.addEventListener("dragstart", function (event) {
+      if (tracking) event.preventDefault();
+    });
+  }
+
+  function hasHorizontalScroll(from, stopAt) {
+    var node = from;
+    while (node && node !== stopAt && node.nodeType === 1) {
+      if (node.scrollWidth > node.clientWidth + 1) {
+        var ox = window.getComputedStyle(node).overflowX;
+        if (ox === "auto" || ox === "scroll") return true;
+      }
+      node = node.parentNode;
+    }
+    return false;
+  }
+
+  /**
+   * Тачпад Mac: горизонтальный жест двумя пальцами приходит как wheel с deltaX.
+   * При «естественной» прокрутке движение пальцев вправо даёт deltaX < 0.
+   * После срабатывания поток инерции гасится до паузы между событиями.
+   */
+  function bindTrackpadSwipe(el, handlers) {
+    var TRACKPAD_SWIPE_PX = 90;
+    var GESTURE_GAP_MS = 300;
+    var accum = 0;
+    var lastWheelAt = 0;
+    var locked = false;
+    el.addEventListener("wheel", function (event) {
+      if (event.ctrlKey) return;
+      var dx = event.deltaX;
+      var dy = event.deltaY;
+      if (Math.abs(dx) <= Math.abs(dy) * SWIPE_HORIZONTAL_DOMINANCE) return;
+      if (hasHorizontalScroll(event.target, el.parentNode)) return;
+      if (!handlers.onSwipeRight && !handlers.onSwipeLeft) return;
+      if (event.cancelable) event.preventDefault();
+      var now = Date.now();
+      var newGesture = now - lastWheelAt > GESTURE_GAP_MS;
+      lastWheelAt = now;
+      if (locked && !newGesture) return;
+      locked = false;
+      if (newGesture) accum = 0;
+      accum += event.deltaMode === 1 ? dx * 16 : dx;
+      if (accum <= -TRACKPAD_SWIPE_PX && handlers.onSwipeRight) {
+        accum = 0;
+        locked = true;
+        handlers.onSwipeRight();
+      } else if (accum >= TRACKPAD_SWIPE_PX && handlers.onSwipeLeft) {
+        accum = 0;
+        locked = true;
+        handlers.onSwipeLeft();
+      }
+    }, { passive: false });
   }
 
   /** Двойной тап / dblclick → как кнопка «Назад». */

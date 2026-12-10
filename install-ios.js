@@ -2,15 +2,14 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.232:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.232:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.233:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.233:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
   var INSTALL_SESSION_KEY = "btca10-web:install-session";
   var OFFLINE_PREP_SESSION_KEY = "btca10-web:offline-prep-active";
   var PWA_TARGET_SESSION_KEY = "btca10-web:pwa-target";
-  var MAC_PWA_ENABLED_KEY = "btca10-web:mac-pwa-enabled";
   var MAC_PWA_SHORTCUT_NAME = "BTCA-Mac 10.1";
   var META_RELOAD_SESSION_KEY = "btca10-web:meta-reload";
   var APPLIED_SHELL_KEY = "btca10-web:applied-shell";
@@ -57,8 +56,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.193";
-  var LEVEL3_MODULE_VERSION = "10.1.193";
+  var LEVEL1_MODULE_VERSION = "10.1.194";
+  var LEVEL3_MODULE_VERSION = "10.1.194";
 
   var CORE_REL_PATHS = [
     "",
@@ -957,21 +956,6 @@
     return /Macintosh|Mac OS X/.test(ua) && !isAppleMobile();
   }
 
-  /** Кнопка macOS скрыта, пока не включена ссылкой ?debugMac=1 (выключить — ?debugMac=0). */
-  function isMacPwaEnabled() {
-    var flag = null;
-    try {
-      flag = new URLSearchParams(window.location.search).get("debugMac");
-    } catch (_) { }
-    try {
-      if (flag === "1") localStorage.setItem(MAC_PWA_ENABLED_KEY, "1");
-      else if (flag === "0") localStorage.removeItem(MAC_PWA_ENABLED_KEY);
-      return localStorage.getItem(MAC_PWA_ENABLED_KEY) === "1";
-    } catch (_) {
-      return flag === "1";
-    }
-  }
-
   function readPwaTarget() {
     try {
       var stored = sessionStorage.getItem(PWA_TARGET_SESSION_KEY);
@@ -1164,11 +1148,6 @@
   function ensureMacPrepareButton(macEl) {
     var mac = replaceWithPlatformButton(macEl || document.getElementById("btca-static-mac"));
     if (!mac) return null;
-    if (!isMacPwaEnabled()) {
-      mac.setAttribute("hidden", "hidden");
-      return mac;
-    }
-    mac.removeAttribute("hidden");
     if (isMacDesktop()) {
       var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
       if (meta) meta.setAttribute("content", MAC_PWA_SHORTCUT_NAME);
@@ -1404,7 +1383,14 @@
   }
 
   function recordInstallSession() {
-    if (!isStandalone() || readInstallSession()) return;
+    if (!isStandalone()) return;
+    // Иначе Safari/Chrome на Mac могут вычистить offline-кэш и IndexedDB при нехватке места.
+    try {
+      if (navigator.storage && typeof navigator.storage.persist === "function") {
+        navigator.storage.persist().catch(function () { });
+      }
+    } catch (_) { }
+    if (readInstallSession()) return;
     try {
       localStorage.setItem(
         INSTALL_SESSION_KEY,
@@ -3145,7 +3131,9 @@
   function openUrlInExternalSafari(url) {
     var target = String(url || "").trim();
     if (!target) return;
-    if (isStandalone()) {
+    // x-safari-https:// понимает только iOS; веб-приложение из Dock на macOS само
+    // открывает ссылки вне scope в браузере по умолчанию.
+    if (isStandalone() && !isMacDesktop()) {
       try {
         var safariScheme = target
           .replace(/^https:\/\//i, "x-safari-https://")
@@ -3441,7 +3429,7 @@
     if (paragraphs.length) {
       paragraphs[paragraphs.length - 1].textContent = locked
         ? "Войдите или зарегистрируйтесь. После проверки данных станут доступны варианты загрузки."
-        : "Для Android и Windows будет скачан дистрибутив. Для iPhone и iPad приложение подготовит данные на устройстве, чтобы дальше работать без сети.";
+        : "Для Android и Windows будет скачан дистрибутив. Для iPhone, iPad и Mac приложение подготовит данные на устройстве, чтобы дальше работать без сети.";
     }
   }
 
@@ -5779,17 +5767,24 @@
   }
 
   function bindShellUi() {
-    var els = getEls();
     window.addEventListener("orientationchange", syncPortraitMode);
     window.addEventListener("resize", syncPortraitMode);
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", syncPortraitMode);
     }
     document.addEventListener("click", handleAppNavigation, true);
-    if (els.button) {
-      els.button.onclick = function (event) {
+    var iosButton = document.getElementById("btca-static-ios");
+    if (iosButton) {
+      iosButton.onclick = function (event) {
         if (event) event.preventDefault();
         startIosOfflinePreparation();
+      };
+    }
+    var macButton = document.getElementById("btca-static-mac");
+    if (macButton) {
+      macButton.onclick = function (event) {
+        if (event) event.preventDefault();
+        startMacOfflinePreparation();
       };
     }
     window.addEventListener("online", function () {
@@ -5923,7 +5918,7 @@
         }
         if (isOfflinePreparationActive() && !isAppPreparedSync() && isLaunchUnlocked()) {
           window.setTimeout(function () {
-            startIosOfflinePreparation();
+            startApplePwaOfflinePreparation(readPwaTarget());
           }, 0);
         }
       })

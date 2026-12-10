@@ -604,9 +604,9 @@
     return drawArrowOnHeadCanvasMeasured(head, drawHeadMeasuredCanvas(head, targetW), targetW);
   }
 
-  /** iPad/iPhone: DOM-отрисовка по измеренным координатам (foreignObject ненадёжен). */
+  /** iPad/iPhone и Safari на Mac (WebKit): DOM-отрисовка по измеренным координатам (foreignObject ненадёжен). */
   function captureHeadPanel(head) {
-    if (isAppleMobile()) {
+    if (isAppleMobile() || isDesktopSafari()) {
       return drawHeadMeasuredCanvasAsync(head, OUT_WIDTH_PX);
     }
     return domToCanvas(head, HEAD_BG, { hideSelectors: [".btca-l1-green-arrow", ".btca-l1-green-arrow__img"] })
@@ -720,6 +720,13 @@
     var ua = String(nav.userAgent || "");
     var iPadDesktop = nav.platform === "MacIntel" && nav.maxTouchPoints > 1;
     return /iPhone|iPad|iPod/.test(ua) || iPadDesktop;
+  }
+
+  function isDesktopSafari() {
+    var nav = global.navigator;
+    if (!nav) return false;
+    var ua = String(nav.userAgent || "");
+    return /Macintosh/.test(ua) && /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua);
   }
 
   /** iPad/iPhone: «Поделиться» → «Сохранить в Файлы» (без blob: preview). */

@@ -1126,8 +1126,7 @@ body.btca-apple-comfort .platform-button.platform-button--account {
   min-height: var(--btca-touch);
 }
 
-.platform-button--account[hidden],
-.platform-button--mac[hidden] {
+.platform-button--account[hidden] {
   display: none !important;
 }
 
