@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.233:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.233:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.234:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.234:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -56,8 +56,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.194";
-  var LEVEL3_MODULE_VERSION = "10.1.194";
+  var LEVEL1_MODULE_VERSION = "10.1.195";
+  var LEVEL3_MODULE_VERSION = "10.1.195";
 
   var CORE_REL_PATHS = [
     "",
@@ -5766,7 +5766,43 @@
       });
   }
 
+  // Esc на Mac/ПК (как в BTCA-Windows): закрыть верхнее окно/меню. Выход из Уровня 3 не трогаем.
+  var ESC_CLOSE_SELECTOR = [
+    "[data-btca-date-close]",
+    "[data-btca-baza-id-close]",
+    "[data-btca-baza-del-close]",
+    "[data-btca-sheet-info-close]",
+    "[data-btca-picker-close]",
+    "[data-btca-baza-menu-close]",
+    "[data-btca-level3-menu-close]",
+    "[data-btca-forma-img-close]",
+    "[data-btca-polez-img-close]",
+    "[data-btca-overlay-close]",
+    "[data-account-close]",
+    "[data-support-close]",
+    "[data-btca-back]",
+  ].join(",");
+
+  function isEscCloseCandidate(el) {
+    if (!el || el.disabled || el.closest("[hidden]")) return false;
+    if (!el.getClientRects().length) return false;
+    var style = window.getComputedStyle(el);
+    return style.visibility !== "hidden" && style.pointerEvents !== "none";
+  }
+
+  function handleEscapeKey(event) {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    var candidates = document.querySelectorAll(ESC_CLOSE_SELECTOR);
+    for (var i = candidates.length - 1; i >= 0; i -= 1) {
+      if (!isEscCloseCandidate(candidates[i])) continue;
+      event.preventDefault();
+      candidates[i].click();
+      return;
+    }
+  }
+
   function bindShellUi() {
+    document.addEventListener("keydown", handleEscapeKey);
     window.addEventListener("orientationchange", syncPortraitMode);
     window.addEventListener("resize", syncPortraitMode);
     if (window.visualViewport) {

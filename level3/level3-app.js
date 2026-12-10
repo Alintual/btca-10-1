@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.194";
+  var VERSION = "10.1.195";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -83,6 +83,10 @@
       var handler = dx > 0 ? handlers.onSwipeRight : handlers.onSwipeLeft;
       if (!handler) return;
       suppressClickUntil = Date.now() + 400;
+      try {
+        var selection = window.getSelection && window.getSelection();
+        if (selection && selection.removeAllRanges) selection.removeAllRanges();
+      } catch (e) { /* ignore */ }
       handler();
     });
     el.addEventListener("pointercancel", function () {
