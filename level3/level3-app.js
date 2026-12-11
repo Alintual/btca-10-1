@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.203";
+  var VERSION = "10.1.204";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -22,6 +22,13 @@
   var SCREEN_EDGE_GUTTER = 4;
   var SWIPE_DISTANCE_PX = 56;
   var SWIPE_HORIZONTAL_DOMINANCE = 1.6;
+
+  /** Mac PWA: широкий UI как Windows — без iOS portrait/«←» chrome. */
+  function isMacDesktopUi() {
+    return typeof document !== "undefined" &&
+      document.body &&
+      document.body.classList.contains("btca-mac-desktop");
+  }
 
   function bindHorizontalSwipe(el, handlers) {
     if (!el || !handlers) return;
@@ -4414,6 +4421,10 @@
   }
 
   function openExerciseImagePortrait(payload) {
+    if (isMacDesktopUi()) {
+      openExerciseImageLandscape(payload);
+      return;
+    }
     var url = exerciseImageUrl(payload.exerciseValue);
     if (!url) return;
     var returnTo = exerciseImageReturnTo(payload);
@@ -4455,26 +4466,54 @@
     if (!url) return;
     var returnTo = exerciseImageReturnTo(payload);
     var overlay = document.createElement("div");
-    overlay.className = "btca-l1-overlay btca-l1-overlay--forma-image";
-    overlay.innerHTML =
-      '<header class="btca-l1-overlay__header btca-l1-overlay__header--forma-image btca-l1-overlay__header--compact">' +
-      '<button type="button" class="btca-back-button" data-btca-overlay-close aria-label="Назад">←</button>' +
-      "</header>" +
-      '<div class="btca-l1-image-view"><img src="' + escapeHtml(url) + '" alt="' +
-      escapeHtml(payload.title || "Упражнение") + '"></div>';
+    var macUi = isMacDesktopUi();
+    overlay.className =
+      "btca-l1-overlay btca-l1-overlay--forma-image" + (macUi ? " btca-l1-overlay--mac-desktop" : "");
+    if (macUi) {
+      overlay.innerHTML =
+        '<div class="btca-l1-image-view btca-l1-image-view--mac">' +
+        '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(payload.title || "Упражнение") + '">' +
+        "</div>";
+    } else {
+      overlay.innerHTML =
+        '<header class="btca-l1-overlay__header btca-l1-overlay__header--forma-image btca-l1-overlay__header--compact">' +
+        '<button type="button" class="btca-back-button" data-btca-overlay-close aria-label="Назад">←</button>' +
+        "</header>" +
+        '<div class="btca-l1-image-view"><img src="' + escapeHtml(url) + '" alt="' +
+        escapeHtml(payload.title || "Упражнение") + '"></div>';
+    }
     state.root.appendChild(overlay);
     function closeOverlay() {
-      setBazaTableLandscape(false);
+      document.removeEventListener("keydown", onEsc, true);
+      if (!macUi) setBazaTableLandscape(false);
       overlay.remove();
       afterExerciseImageClose(returnTo);
     }
-    setBazaTableLandscape(true);
-    overlay.querySelector("[data-btca-overlay-close]").addEventListener("click", closeOverlay);
-    bindBackGestures(overlay, closeOverlay);
+    function onEsc(event) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeOverlay();
+    }
+    if (!macUi) setBazaTableLandscape(true);
+    document.addEventListener("keydown", onEsc, true);
+    if (macUi) {
+      overlay.addEventListener("click", function (event) {
+        if (event.target && event.target.tagName === "IMG") return;
+        closeOverlay();
+      });
+      bindBackGestures(overlay, closeOverlay);
+    } else {
+      overlay.querySelector("[data-btca-overlay-close]").addEventListener("click", closeOverlay);
+      bindBackGestures(overlay, closeOverlay);
+    }
   }
 
   function openExerciseImage(payload) {
     if (!exerciseImageUrl(payload.exerciseValue)) return;
+    if (isMacDesktopUi()) {
+      openExerciseImageLandscape(payload);
+      return;
+    }
     var step = payload.step;
     if (!step) {
       if (payload.formaLandscape || payload.navLandscape) step = "landscape";
@@ -4712,6 +4751,10 @@
   }
 
   function openPolezImagePortrait(hotOrFig) {
+    if (isMacDesktopUi()) {
+      openPolezImageLandscape(hotOrFig);
+      return;
+    }
     var target = resolvePolezImageTarget(hotOrFig);
     if (!target || !target.file || isPolezVideoFile(target.file)) return;
     var url = polezImageUrl(target.file);
@@ -4758,23 +4801,47 @@
     var url = polezImageUrl(target.file);
     if (!url) return;
     var overlay = document.createElement("div");
-    overlay.className = "btca-l1-overlay btca-l1-overlay--forma-image";
-    overlay.innerHTML =
-      '<header class="btca-l1-overlay__header btca-l1-overlay__header--forma-image btca-l1-overlay__header--compact">' +
-      '<button type="button" class="btca-back-button" data-btca-overlay-close aria-label="Назад">←</button>' +
-      "</header>" +
-      '<div class="btca-l1-image-view">' + polezSheetMediaHtml(url, target.label, target.file) + "</div>";
+    var macUi = isMacDesktopUi();
+    overlay.className =
+      "btca-l1-overlay btca-l1-overlay--forma-image" + (macUi ? " btca-l1-overlay--mac-desktop" : "");
+    if (macUi) {
+      overlay.innerHTML =
+        '<div class="btca-l1-image-view btca-l1-image-view--mac">' +
+        polezSheetMediaHtml(url, target.label, target.file) +
+        "</div>";
+    } else {
+      overlay.innerHTML =
+        '<header class="btca-l1-overlay__header btca-l1-overlay__header--forma-image btca-l1-overlay__header--compact">' +
+        '<button type="button" class="btca-back-button" data-btca-overlay-close aria-label="Назад">←</button>' +
+        "</header>" +
+        '<div class="btca-l1-image-view">' + polezSheetMediaHtml(url, target.label, target.file) + "</div>";
+    }
     state.root.appendChild(overlay);
     bindPolezVideos(overlay);
     function closeOverlay() {
+      document.removeEventListener("keydown", onEsc, true);
       revokePolezVideoBlobs(overlay);
-      setBazaTableLandscape(false);
+      if (!macUi) setBazaTableLandscape(false);
       overlay.remove();
       if (!target.fromDescription) scrollPolezAfterImageClose();
     }
-    setBazaTableLandscape(true);
-    overlay.querySelector("[data-btca-overlay-close]").addEventListener("click", closeOverlay);
-    bindBackGestures(overlay, closeOverlay);
+    function onEsc(event) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeOverlay();
+    }
+    document.addEventListener("keydown", onEsc, true);
+    if (!macUi) setBazaTableLandscape(true);
+    if (macUi) {
+      overlay.addEventListener("click", function (event) {
+        if (event.target && (event.target.tagName === "IMG" || event.target.tagName === "VIDEO")) return;
+        closeOverlay();
+      });
+      bindBackGestures(overlay, closeOverlay);
+    } else {
+      overlay.querySelector("[data-btca-overlay-close]").addEventListener("click", closeOverlay);
+      bindBackGestures(overlay, closeOverlay);
+    }
   }
 
   function polezFootnotesForDoc(docId) {

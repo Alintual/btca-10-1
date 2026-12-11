@@ -5355,15 +5355,93 @@ body.btca-mac-desktop.btca-level3-mode .btca-level1-content {
   min-height: 0;
 }
 
-body.btca-mac-desktop .btca-about-screen--mac {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 24px 28px 40px;
+/* «О проекте» — оверлей как BTCA-Windows (не iOS-экран). */
+.btca-mac-about-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgba(7, 11, 18, 0.45);
 }
 
-body.btca-mac-desktop .btca-about-screen--mac .btca-about-content {
-  font-size: 15px;
-  line-height: 1.55;
+.btca-mac-about-card {
+  width: min(720px, 92vw);
+  max-height: min(82vh, 860px);
+  overflow: auto;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 2px dashed #000;
+  padding: 14px 14px 16px;
+  background: #c5d9dc;
+  color: #000;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.btca-mac-about-heading {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.btca-mac-about-body,
+.btca-mac-about-post {
+  white-space: pre-wrap;
+  font: 400 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: #000;
+}
+
+.btca-mac-about-post {
+  margin-top: 12px;
+}
+
+.btca-mac-about-card a {
+  color: #0563c1;
+}
+
+/* Картинки на Mac — без iOS-шапки со стрелкой. */
+body.btca-mac-desktop .btca-l1-overlay--mac-desktop {
+  background: rgba(7, 11, 18, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+body.btca-mac-desktop .btca-l1-image-view--mac {
+  width: min(1100px, 94vw);
+  height: min(820px, 88vh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.btca-mac-desktop .btca-l1-image-view--mac img,
+body.btca-mac-desktop .btca-l1-image-view--mac video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* Листы Уровня 3 на Mac — на всю ширину оболочки, не «телефонная» колонка. */
+body.btca-mac-desktop.btca-level3-mode .btca-level1-content,
+body.btca-mac-desktop.btca-level3-mode .btca-l1-sheet,
+body.btca-mac-desktop.btca-level3-mode .btca-l1-pane {
+  max-width: none;
+  width: 100%;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-level1-nav {
+  display: none !important;
 }
 
 body.btca-apple-comfort.btca-landscape-mode {

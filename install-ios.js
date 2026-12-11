@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.242:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.242:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.243:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.243:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.203";
-  var LEVEL3_MODULE_VERSION = "10.1.203";
+  var LEVEL1_MODULE_VERSION = "10.1.204";
+  var LEVEL3_MODULE_VERSION = "10.1.204";
 
   var CORE_REL_PATHS = [
     "",
@@ -280,15 +280,25 @@
       panel.innerHTML = "";
       panel.setAttribute("hidden", "hidden");
     }
-    // Меню главного экрана — только после splash (как Android / Win-стартовая).
+    // После splash: Mac → оболочка Уровня 3 как Windows; iOS/Android → меню дома.
     try {
       if (
         document.body.classList.contains("btca-installed-mode") &&
         isLaunchUnlocked() &&
         !options.keepMenuHidden
       ) {
-        var menu = document.querySelector(".platform-menu.btca-work-menu");
-        if (menu) menu.removeAttribute("hidden");
+        if (isMacDesktopShell()) {
+          if (!document.body.classList.contains("btca-level3-mode")) {
+            try {
+              renderLevel2Screen();
+            } catch (macSplashErr) {
+              console.error("BTCA Mac Level 3 after splash failed", macSplashErr);
+            }
+          }
+        } else {
+          var menu = document.querySelector(".platform-menu.btca-work-menu");
+          if (menu) menu.removeAttribute("hidden");
+        }
       }
     } catch (e) { }
     // Подсказки «Есть обновление…» / «Режим оффлайн…» — только после splash.
@@ -1241,9 +1251,27 @@
     startApplePwaOfflinePreparation("ios");
   }
 
+  function isMacInstallPage() {
+    try {
+      var path = String(location.pathname || "");
+      return path.indexOf("/mac/") >= 0 || /\/mac\/?$/i.test(path);
+    } catch (_) {
+      return false;
+    }
+  }
+
   function startMacOfflinePreparation() {
     applyMacPwaShortcutIdentity();
     setPwaTarget("mac");
+    // Safari Add to Dock читает имя из исходного HTML — только /mac/ со статическим BTCA-macOS.
+    if (!isMacInstallPage()) {
+      try {
+        sessionStorage.setItem(OFFLINE_PREP_SESSION_KEY, "1");
+        sessionStorage.setItem(PWA_TARGET_SESSION_KEY, "mac");
+      } catch (_) { }
+      location.assign(assetPath("mac/"));
+      return;
+    }
     startApplePwaOfflinePreparation("mac");
   }
 
@@ -2276,8 +2304,11 @@
       return (
         '<p class="hint">Offline-пакет подготовлен, далее нужно установить приложение ' +
         escapeHtml(name) + ":<br>" +
-        "•  Safari (macOS 14 и новее): меню Файл → Добавить в Dock → Добавить;<br>" +
+        "•  Safari (macOS 14 и новее): меню Файл → Добавить в Dock — в поле имени должно быть <strong>" +
+        escapeHtml(name) +
+        "</strong> → Добавить;<br>" +
         "•  Chrome / Edge: значок «Установить» в правой части адресной строки → Установить.<br>" +
+        "Добавляйте в Dock только со страницы …/mac/ (иначе Safari подставит имя iOS).<br>" +
         "Приложение появится в Dock и в папке «Программы». При первом запуске нужен Интернет: приложение проверит аккаунт и загрузит данные для работы offline.</p>" +
         '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если приложение уже установлено, то для корректной работы следует удалить его (Finder → «Программы» пользователя (~/Applications) → ' +
         escapeHtml(name) +
@@ -2391,23 +2422,66 @@
     });
   }
 
+  /** «О проекте» на Mac — оверлей как в BTCA-Windows, без iOS-экрана со стрелкой «←». */
+  function showMacAboutOverlay() {
+    var old = document.getElementById("btca-mac-about-overlay");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "btca-mac-about-overlay";
+    ov.className = "btca-mac-about-overlay";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "О проекте");
+    ov.innerHTML =
+      '<div class="btca-mac-about-card" tabindex="-1">' +
+      '<div class="btca-mac-about-heading">' + escapeHtml(aboutHeading()) + "</div>" +
+      '<div class="btca-mac-about-body">' + renderRichText(aboutMainText().trim()) + "</div>" +
+      '<div class="btca-mac-about-post">' + renderRichText(aboutPostText().trim()) + "</div>" +
+      "</div>";
+    document.body.appendChild(ov);
+    function closeAbout() {
+      document.removeEventListener("keydown", onAboutKey, true);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    function onAboutKey(event) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeAbout();
+    }
+    document.addEventListener("keydown", onAboutKey, true);
+    ov.addEventListener("click", function (event) {
+      if (event.target && event.target.closest && event.target.closest("a")) return;
+      if (event.target === ov || (event.target && event.target.closest && event.target.closest(".btca-mac-about-card"))) {
+        closeAbout();
+      }
+    });
+    ov.querySelectorAll('a[href*="clc.li/btca-10-1"]').forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openUrlInExternalSafari(a.getAttribute("href") || "https://clc.li/btca-10-1");
+      });
+    });
+    var card = ov.querySelector(".btca-mac-about-card");
+    if (card && card.focus) {
+      try { card.focus(); } catch (e) { }
+    }
+  }
+
   function renderAboutScreen() {
+    // Mac PWA / широкая оболочка — только Windows-оверлей, не мобильный экран.
+    if (isMacDesktopShell() || document.body.classList.contains("btca-mac-desktop")) {
+      showMacAboutOverlay();
+      return;
+    }
     var root = document.getElementById("root");
     if (!root) return;
-    var returnToMacShell = isMacDesktopShell();
-    if (returnToMacShell && window.BTCA_LEVEL3 && window.BTCA_LEVEL3.unmount) {
-      try { window.BTCA_LEVEL3.unmount(); } catch (e) { }
-    }
     level3OpenInFlight = false;
-    if (!returnToMacShell) {
-      installedHomeSnapshot = installedHomeSnapshot || root.innerHTML;
-    } else {
-      installedHomeSnapshot = "";
-    }
+    installedHomeSnapshot = installedHomeSnapshot || root.innerHTML;
     document.body.classList.add("btca-screen-mode");
     document.body.classList.remove("btca-installed-mode", "btca-level1-mode", "btca-level3-mode");
     root.innerHTML =
-      '<main class="btca-about-screen' + (returnToMacShell ? " btca-about-screen--mac" : "") + '">' +
+      '<main class="btca-about-screen">' +
       '<header class="btca-screen-header">' +
       '<button class="btca-back-button" type="button" data-btca-back aria-label="Назад">←</button>' +
       '<strong>О проекте</strong>' +
@@ -2421,11 +2495,6 @@
       "</section>" +
       "</main>";
     function goBackAbout() {
-      if (returnToMacShell) {
-        document.body.classList.remove("btca-screen-mode");
-        renderInstalledHome();
-        return;
-      }
       root.innerHTML = installedHomeSnapshot;
       installedHomeSnapshot = "";
       renderInstalledHome();
@@ -2436,7 +2505,6 @@
     }
     var aboutMain = root.querySelector(".btca-about-screen");
     bindAboutBackGestures(aboutMain || root, goBackAbout);
-    // Загрузчик БТКА — во внешний Safari, не внутрь установленного PWA.
     root.querySelectorAll('a[href*="clc.li/btca-10-1"]').forEach(function (a) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
@@ -5126,8 +5194,41 @@
     if (gate) gate.setAttribute("hidden", "hidden");
     if (!preserveSplash) hideHomeSplashIndicator();
 
-    // Mac PWA стартовая = как Win/iOS home: квадрат, splash, надписи, кнопки Уровень 3 / О проекте.
-    // Широкая оболочка Уровня 3 — только после нажатия «Уровень 3».
+    // Mac: во время splash — квадрат Win (intro/hero); после splash — Уровень 3 (оболочка Windows).
+    if (isMacDesktopShell()) {
+      if (menu) {
+        menu.innerHTML = "";
+        menu.setAttribute("hidden", "hidden");
+      }
+      installedHomeSnapshot = "";
+      syncPortraitMode();
+      markStandaloneShellReady();
+      showHomeOfflineStatusHint(false);
+      if (preserveSplash && panel && panel.classList.contains("btca-home-splash-panel")) {
+        placeHomeSplashPanel("login");
+        return;
+      }
+      if (preserveSplash) {
+        if (panel) {
+          panel.removeAttribute("hidden");
+          if (!panel.classList.contains("btca-home-splash-panel")) renderHomeSplashIndicator(0);
+          else placeHomeSplashPanel("login");
+        }
+        return;
+      }
+      try {
+        renderLevel2Screen();
+      } catch (macHomeErr) {
+        console.error("BTCA Mac Level 3 open failed", macHomeErr);
+      }
+      verifyMediaCacheReady()
+        .then(function (ready) {
+          if (ready) return;
+          return repairStandaloneShell({ deferHome: true });
+        })
+        .catch(function () { });
+      return;
+    }
 
     if (menu) {
       menu.className = "platform-menu btca-work-menu";
