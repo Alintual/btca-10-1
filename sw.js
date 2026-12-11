@@ -1,4 +1,4 @@
-const CACHE_VERSION = "btca10-web-10.1.239";
+const CACHE_VERSION = "btca10-web-10.1.240";
 const APP_CACHE = `${CACHE_VERSION}:app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}:runtime`;
 const BASE_PATH = "/btca-10-1";
@@ -228,7 +228,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Манифест — всегда сеть (иначе :static-install держит старое short_name / name).
-  if (path === BASE_PATH + "/manifest.webmanifest") {
+  if (
+    path === BASE_PATH + "/manifest.webmanifest" ||
+    path === BASE_PATH + "/manifest-mac.webmanifest"
+  ) {
     event.respondWith(
       safeFetch(event.request).catch(function () {
         return caches.match(event.request, { ignoreSearch: true }).then(function (hit) {

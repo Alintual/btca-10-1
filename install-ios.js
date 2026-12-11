@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.239:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.239:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.240:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.240:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.200";
-  var LEVEL3_MODULE_VERSION = "10.1.200";
+  var LEVEL1_MODULE_VERSION = "10.1.201";
+  var LEVEL3_MODULE_VERSION = "10.1.201";
 
   var CORE_REL_PATHS = [
     "",
@@ -281,14 +281,25 @@
       panel.setAttribute("hidden", "hidden");
     }
     // Меню главного экрана — только после splash (как Android).
+    // Mac PWA: iOS-меню нет — после splash сразу оболочка Уровня 3 (как Windows).
     try {
       if (
         document.body.classList.contains("btca-installed-mode") &&
         isLaunchUnlocked() &&
         !options.keepMenuHidden
       ) {
-        var menu = document.querySelector(".platform-menu.btca-work-menu");
-        if (menu) menu.removeAttribute("hidden");
+        if (isMacDesktopShell()) {
+          if (!document.body.classList.contains("btca-level3-mode")) {
+            try {
+              renderLevel2Screen();
+            } catch (macSplashErr) {
+              console.error("BTCA Mac Level 3 after splash failed", macSplashErr);
+            }
+          }
+        } else {
+          var menu = document.querySelector(".platform-menu.btca-work-menu");
+          if (menu) menu.removeAttribute("hidden");
+        }
       }
     } catch (e) { }
     // Подсказки «Есть обновление…» / «Режим оффлайн…» — только после splash.
@@ -1201,13 +1212,27 @@
     return ios;
   }
 
+  function applyMacPwaShortcutIdentity() {
+    if (!isMacDesktop()) return;
+    try {
+      var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (meta) meta.setAttribute("content", MAC_PWA_SHORTCUT_NAME);
+      var link = document.querySelector('link[rel="manifest"]');
+      if (link) {
+        var href = String(link.getAttribute("href") || "");
+        if (href.indexOf("manifest-mac.webmanifest") < 0) {
+          var vMatch = href.match(/[?&]v=([^&]+)/);
+          var v = vMatch ? vMatch[1] : INSTALL_CACHE.split(":")[0];
+          link.setAttribute("href", assetPath("manifest-mac.webmanifest") + "?v=" + encodeURIComponent(v));
+        }
+      }
+    } catch (_) { }
+  }
+
   function ensureMacPrepareButton(macEl) {
     var mac = replaceWithPlatformButton(macEl || document.getElementById("btca-static-mac"));
     if (!mac) return null;
-    if (isMacDesktop()) {
-      var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-      if (meta) meta.setAttribute("content", MAC_PWA_SHORTCUT_NAME);
-    }
+    applyMacPwaShortcutIdentity();
     var macSmall = mac.querySelector("small");
     if (macSmall) macSmall.textContent = "Загрузить все данные для offline";
     mac.onclick = function (event) {
@@ -1228,6 +1253,8 @@
   }
 
   function startMacOfflinePreparation() {
+    applyMacPwaShortcutIdentity();
+    setPwaTarget("mac");
     startApplePwaOfflinePreparation("mac");
   }
 
@@ -1457,6 +1484,7 @@
 
   function resolvePwaShortcutName() {
     // Как в 8.1: ярлык = apple-mobile-web-app-title / short_name; вкладка = <title> «BTCA 10.1 Web».
+    if (isMacDesktop() || readPwaTarget() === "mac") return MAC_PWA_SHORTCUT_NAME;
     var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (meta) {
       var title = String(meta.getAttribute("content") || "").trim();
