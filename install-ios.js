@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.249:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.249:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.250:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.250:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.209";
-  var LEVEL3_MODULE_VERSION = "10.1.209";
+  var LEVEL1_MODULE_VERSION = "10.1.210";
+  var LEVEL3_MODULE_VERSION = "10.1.210";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -6234,7 +6234,17 @@
       syncPortraitMode();
       return;
     }
-    // Загрузочная в браузере: всегда OTP/проверки, потом варианты загрузки.
+    // Перезагрузка вкладки — снова «Вход». Переход / → /mac/ (для Dock-имени) — та же сессия, меню не сбрасывать.
+    try {
+      var navEntry = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      if (navEntry && navEntry.type === "reload") clearLaunchUnlock();
+    } catch (e) { }
+    if (isLaunchUnlocked()) {
+      showPlatformMenuUnlocked();
+      syncPortraitModeImmediate();
+      return;
+    }
+    // Загрузочная в браузере: OTP/проверки, потом варианты загрузки.
     gateLoadingHome();
     syncPortraitModeImmediate();
   }
