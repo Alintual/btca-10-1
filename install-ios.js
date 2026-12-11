@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.240:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.240:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.242:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.242:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.201";
-  var LEVEL3_MODULE_VERSION = "10.1.201";
+  var LEVEL1_MODULE_VERSION = "10.1.203";
+  var LEVEL3_MODULE_VERSION = "10.1.203";
 
   var CORE_REL_PATHS = [
     "",
@@ -280,26 +280,15 @@
       panel.innerHTML = "";
       panel.setAttribute("hidden", "hidden");
     }
-    // Меню главного экрана — только после splash (как Android).
-    // Mac PWA: iOS-меню нет — после splash сразу оболочка Уровня 3 (как Windows).
+    // Меню главного экрана — только после splash (как Android / Win-стартовая).
     try {
       if (
         document.body.classList.contains("btca-installed-mode") &&
         isLaunchUnlocked() &&
         !options.keepMenuHidden
       ) {
-        if (isMacDesktopShell()) {
-          if (!document.body.classList.contains("btca-level3-mode")) {
-            try {
-              renderLevel2Screen();
-            } catch (macSplashErr) {
-              console.error("BTCA Mac Level 3 after splash failed", macSplashErr);
-            }
-          }
-        } else {
-          var menu = document.querySelector(".platform-menu.btca-work-menu");
-          if (menu) menu.removeAttribute("hidden");
-        }
+        var menu = document.querySelector(".platform-menu.btca-work-menu");
+        if (menu) menu.removeAttribute("hidden");
       }
     } catch (e) { }
     // Подсказки «Есть обновление…» / «Режим оффлайн…» — только после splash.
@@ -1932,7 +1921,7 @@
     return !isStandalone() && !isAppleMobile();
   }
 
-  /** Mac PWA (только установленное) — раскладка как Windows; в Safari-вкладке — обычная загрузочная. */
+  /** Mac PWA (установленное): для Уровня 3 — широкая оболочка как Windows. */
   function isMacDesktopShell() {
     return isMacDesktop() && isStandalone();
   }
@@ -1943,8 +1932,16 @@
   }
 
   function applyBrowserLayoutMode() {
-    document.body.classList.toggle("btca-desktop-browser", isDesktopBrowser() && !isMacDesktop());
-    document.body.classList.toggle("btca-mac-desktop", isMacDesktopShell());
+    var macStandalone = isMacDesktopShell();
+    var inMacLevel3 =
+      macStandalone && document.body.classList.contains("btca-level3-mode");
+    // Стартовая Mac PWA — квадрат ~560px со splash/надписями (как Win), не широкая оболочка.
+    document.body.classList.toggle(
+      "btca-desktop-browser",
+      (isDesktopBrowser() && !isMacDesktop()) || (macStandalone && !inMacLevel3)
+    );
+    // Широкая Windows-оболочка — только внутри Уровня 3.
+    document.body.classList.toggle("btca-mac-desktop", inMacLevel3);
   }
 
   function clearLandscapeWindowLayout() {
@@ -5129,34 +5126,8 @@
     if (gate) gate.setAttribute("hidden", "hidden");
     if (!preserveSplash) hideHomeSplashIndicator();
 
-    // Mac: как Windows — без iOS-дома с кнопками, сразу оболочка Уровня 3.
-    if (isMacDesktopShell()) {
-      if (intro) intro.setAttribute("hidden", "hidden");
-      if (menu) {
-        menu.innerHTML = "";
-        menu.setAttribute("hidden", "hidden");
-      }
-      installedHomeSnapshot = "";
-      syncPortraitMode();
-      markStandaloneShellReady();
-      showHomeOfflineStatusHint(false);
-      if (preserveSplash && panel && panel.classList.contains("btca-home-splash-panel")) {
-        placeHomeSplashPanel("menu");
-        return;
-      }
-      try {
-        renderLevel2Screen();
-      } catch (macHomeErr) {
-        console.error("BTCA Mac Level 3 open failed", macHomeErr);
-      }
-      verifyMediaCacheReady()
-        .then(function (ready) {
-          if (ready) return;
-          return repairStandaloneShell({ deferHome: true });
-        })
-        .catch(function () { });
-      return;
-    }
+    // Mac PWA стартовая = как Win/iOS home: квадрат, splash, надписи, кнопки Уровень 3 / О проекте.
+    // Широкая оболочка Уровня 3 — только после нажатия «Уровень 3».
 
     if (menu) {
       menu.className = "platform-menu btca-work-menu";

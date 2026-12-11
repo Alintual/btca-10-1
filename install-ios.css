@@ -5067,7 +5067,16 @@ body.btca-desktop-browser #root {
   margin-inline: auto;
 }
 
-/* ——— Mac PWA: оболочка как BTCA-Windows (широкая раскладка) ——— */
+/* Mac PWA стартовая (installed + desktop-browser): квадрат как Win splash. */
+body.btca-installed-mode.btca-desktop-browser {
+  background: rgba(31, 79, 92, 0.2);
+}
+
+body.btca-installed-mode.btca-desktop-browser #root {
+  min-height: min(100dvh, 900px);
+}
+
+/* ——— Mac PWA Уровень 3: оболочка как BTCA-Windows (широкая раскладка) ——— */
 body.btca-mac-desktop {
   overflow: hidden;
   background:
@@ -5085,11 +5094,12 @@ body.btca-mac-desktop.btca-desktop-browser #root {
   min-height: 100dvh;
 }
 
-body.btca-mac-desktop .footer,
-body.btca-mac-desktop .home__hero,
-body.btca-mac-desktop .home__intro,
-body.btca-mac-desktop .home__tagline-outer,
-body.btca-mac-desktop .home__phrase {
+/* Hero/intro прячем только в Уровне 3, не на стартовой. */
+body.btca-mac-desktop.btca-level3-mode .footer,
+body.btca-mac-desktop.btca-level3-mode .home__hero,
+body.btca-mac-desktop.btca-level3-mode .home__intro,
+body.btca-mac-desktop.btca-level3-mode .home__tagline-outer,
+body.btca-mac-desktop.btca-level3-mode .home__phrase {
   display: none !important;
 }
 
