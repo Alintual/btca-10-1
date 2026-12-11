@@ -35,7 +35,7 @@
     if (el) {
       el.hidden = false;
       el.textContent = msg || "Запуск приложения на этом устройстве не возможен!";
-      el.style.display = "block";
+      el.style.setProperty("display", "block", "important");
     }
   }
 

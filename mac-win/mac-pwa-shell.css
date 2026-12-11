@@ -1,0 +1,38 @@
+/**
+ * BTCA-macOS PWA: размер оболочки как у Windows при старте
+ * (MIN_SCREEN_OUTER_WIDTH_PHYSICAL = 1120 в desktop/win main.js).
+ * Инфо / О проекте / Описание / Список пособий считаются от листа — совпадут с Win.
+ */
+html.btca-mac-pwa,
+html.btca-mac-pwa body {
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+html.btca-mac-pwa body {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  background: #0b1220;
+}
+
+html.btca-mac-pwa .app {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  height: 100%;
+  height: var(--app-shell-h, 100%);
+  flex: 0 1 1120px;
+  box-sizing: border-box;
+  /* лёгкая граница, чтобы на широком экране было видно «окно» как на Win */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+html.btca-mac-pwa .training-level-accent-bar {
+  left: 50%;
+  right: auto;
+  width: min(1120px, 100%);
+  transform: translateX(-50%);
+}
