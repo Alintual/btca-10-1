@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.243:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.243:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.245:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.245:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.204";
-  var LEVEL3_MODULE_VERSION = "10.1.204";
+  var LEVEL1_MODULE_VERSION = "10.1.206";
+  var LEVEL3_MODULE_VERSION = "10.1.206";
 
   var CORE_REL_PATHS = [
     "",
@@ -979,9 +979,13 @@
     return assetPath(pack.zipUrl.replace(/^\//, ""));
   }
 
+  function activePwaPrepareButton() {
+    return document.getElementById(readPwaTarget() === "mac" ? "btca-static-mac" : "btca-static-ios");
+  }
+
   function getEls() {
     return {
-      button: document.getElementById("btca-static-ios"),
+      button: activePwaPrepareButton() || document.getElementById("btca-static-ios"),
       panel: document.getElementById("btca-static-ios-panel"),
     };
   }
@@ -1197,6 +1201,21 @@
     var ios = replaceWithPlatformButton(iosEl || document.getElementById("btca-static-ios"));
     if (!ios) return null;
     var iosSmall = ios.querySelector("small");
+    // На Mac кнопка iOS не готовит пакет — иначе путаница с macOS (прогресс раньше шёл в iOS).
+    if (isMacDesktop()) {
+      ios.disabled = true;
+      ios.removeAttribute("aria-busy");
+      if (iosSmall) iosSmall.textContent = "Только на iPhone/iPad";
+      ios.onclick = function (event) {
+        if (event) event.preventDefault();
+        renderInfo(
+          "iOS/iPadOS",
+          "На компьютере Mac используйте кнопку macOS 14+. Кнопка iOS — только в Safari на iPhone/iPad."
+        );
+      };
+      return ios;
+    }
+    ios.disabled = false;
     if (iosSmall) iosSmall.textContent = "Загрузить все данные для offline";
     ios.onclick = function (event) {
       if (event) event.preventDefault();
@@ -5650,9 +5669,10 @@
   }
 
   function setButtonState(isRunning, label) {
-    var button = getEls().button;
+    var isMac = readPwaTarget() === "mac";
+    var button = document.getElementById(isMac ? "btca-static-mac" : "btca-static-ios");
     if (!button) return;
-    var platformClass = readPwaTarget() === "mac" ? "platform-button--mac" : "platform-button--ios";
+    var platformClass = isMac ? "platform-button--mac" : "platform-button--ios";
     button.disabled = isRunning;
     button.className = isRunning
       ? "platform-button " + platformClass + " platform-button--pending"
@@ -6153,20 +6173,9 @@
       window.visualViewport.addEventListener("resize", syncPortraitMode);
     }
     document.addEventListener("click", handleAppNavigation, true);
-    var iosButton = document.getElementById("btca-static-ios");
-    if (iosButton) {
-      iosButton.onclick = function (event) {
-        if (event) event.preventDefault();
-        startIosOfflinePreparation();
-      };
-    }
-    var macButton = document.getElementById("btca-static-mac");
-    if (macButton) {
-      macButton.onclick = function (event) {
-        if (event) event.preventDefault();
-        startMacOfflinePreparation();
-      };
-    }
+    // Кнопки iOS/macOS — только через ensure* после входа (иначе гонка и прогресс macOS на кнопке iOS).
+    ensureIosPrepareButton(document.getElementById("btca-static-ios"));
+    ensureMacPrepareButton(document.getElementById("btca-static-mac"));
     window.addEventListener("online", function () {
       syncAccountLinkOnlineState();
     });
@@ -6254,6 +6263,13 @@
     window.__BTCA_OPEN_DATE_INPUT__ = openCenteredDatePicker;
     stripIosPwaQueryInBrowser();
     clearStaleClientState();
+    // Mac PWA / страница /mac/ — всегда цель mac (не iOS short_name / comfort).
+    try {
+      if (isMacDesktop() || isMacInstallPage()) {
+        setPwaTarget("mac");
+        applyMacPwaShortcutIdentity();
+      }
+    } catch (e) { }
     // Browser nonce для входа/OTP; серверный device_id появится только после claim.
     try {
       getBrowserClientId();

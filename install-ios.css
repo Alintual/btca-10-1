@@ -5432,16 +5432,63 @@ body.btca-mac-desktop .btca-l1-image-view--mac video {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
-/* Листы Уровня 3 на Mac — на всю ширину оболочки, не «телефонная» колонка. */
+/* Листы Уровня 3 на Mac — десктопная ширина, не колонка 390px как у iOS. */
+body.btca-mac-desktop {
+  --btca-layout-min: 100%;
+  --btca-l1-gutter: 16px;
+}
+
 body.btca-mac-desktop.btca-level3-mode .btca-level1-content,
 body.btca-mac-desktop.btca-level3-mode .btca-l1-sheet,
-body.btca-mac-desktop.btca-level3-mode .btca-l1-pane {
-  max-width: none;
-  width: 100%;
+body.btca-mac-desktop.btca-level3-mode .btca-l1-pane,
+body.btca-mac-desktop.btca-level3-mode .btca-l1-tab {
+  max-width: none !important;
+  width: 100% !important;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-level1-content {
+  padding: 12px 18px 18px;
+  box-sizing: border-box;
+  background: #e8eef0;
+  color: #111827;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-level1-titlebar {
+  background: #d7e3e6;
+  padding: 8px 18px;
+  margin: 0;
 }
 
 body.btca-mac-desktop.btca-level3-mode .btca-level1-nav {
   display: none !important;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-l1-toolbar,
+body.btca-mac-desktop.btca-level3-mode .btca-l1-sticky-head {
+  background: #c5d9dc;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-l1-table-wrap,
+body.btca-mac-desktop.btca-level3-mode .btca-l1-table-area {
+  max-width: none;
+  width: 100%;
+  background: #fff;
+  border-radius: 8px;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-l1-nav-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  max-width: none;
+}
+
+body.btca-mac-desktop.btca-level3-mode .btca-l1-nav-card {
+  max-width: none;
+  width: 100%;
 }
 
 body.btca-apple-comfort.btca-landscape-mode {
