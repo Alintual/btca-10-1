@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.236:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.236:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.237:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.237:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.197";
-  var LEVEL3_MODULE_VERSION = "10.1.197";
+  var LEVEL1_MODULE_VERSION = "10.1.198";
+  var LEVEL3_MODULE_VERSION = "10.1.198";
 
   var CORE_REL_PATHS = [
     "",
@@ -2240,9 +2240,13 @@
     if (readPwaTarget() === "mac") {
       return (
         '<p class="hint">Offline-пакет подготовлен, далее нужно установить приложение ' +
+        escapeHtml(name) + ":<br>" +
+        "•  Safari (macOS 14 и новее): меню Файл → Добавить в Dock → Добавить;<br>" +
+        "•  Chrome / Edge: значок «Установить» в правой части адресной строки → Установить.<br>" +
+        "Приложение появится в Dock и в папке «Программы». При первом запуске нужен Интернет: приложение проверит аккаунт и загрузит данные для работы offline.</p>" +
+        '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если приложение уже установлено, то для корректной работы следует удалить его (Finder → «Программы» пользователя (~/Applications) → ' +
         escapeHtml(name) +
-        ' - в Safari: Файл → Добавить в Dock (macOS 14+); в Chrome/Edge: значок «Установить» в адресной строке.</p>' +
-        '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если приложение уже добавлено в Dock, то для корректной работы следует удалить его из папки «Программы» (~/Applications), а затем перезагрузить страницу и повторить загрузку.</p>'
+        " → в Корзину), а затем перезагрузить страницу и повторить загрузку.</p>"
       );
     }
     return (
