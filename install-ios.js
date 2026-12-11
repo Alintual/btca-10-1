@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.237:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.237:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.238:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.238:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.198";
-  var LEVEL3_MODULE_VERSION = "10.1.198";
+  var LEVEL1_MODULE_VERSION = "10.1.199";
+  var LEVEL3_MODULE_VERSION = "10.1.199";
 
   var CORE_REL_PATHS = [
     "",
@@ -165,9 +165,12 @@
   }
 
   function installedHomeFooterHtml() {
+    var footerBrand = isMacDesktopShell() || useDesktopAboutText()
+      ? "BTCA-desktop v.10.1"
+      : "BTCA-mobile v.10.1";
     return (
       '<div class="footer__row">' +
-      '<span class="footer__side footer__side--left">BTCA-mobile v.10.1</span>' +
+      '<span class="footer__side footer__side--left">' + escapeHtml(footerBrand) + "</span>" +
       '<button type="button" class="footer__support-btn" aria-label="Служба поддержки" aria-expanded="false" aria-controls="btca-support-line">' +
       '<img class="footer__support-img" src="' +
       assetPath("branding/support.png") +
@@ -1901,12 +1904,19 @@
     return !isStandalone() && !isAppleMobile();
   }
 
+  /** Mac PWA — раскладка как Windows (широкая), без iOS portrait/comfort. */
+  function isMacDesktopShell() {
+    return isMacDesktop() && (isStandalone() || readPwaTarget() === "mac");
+  }
+
   function shouldForcePortraitLayout() {
+    if (isMacDesktop()) return false;
     return isStandalone() || isAppleMobile();
   }
 
   function applyBrowserLayoutMode() {
-    document.body.classList.toggle("btca-desktop-browser", isDesktopBrowser());
+    document.body.classList.toggle("btca-desktop-browser", isDesktopBrowser() && !isMacDesktop());
+    document.body.classList.toggle("btca-mac-desktop", isMacDesktopShell());
   }
 
   function clearLandscapeWindowLayout() {
@@ -2359,11 +2369,20 @@
   function renderAboutScreen() {
     var root = document.getElementById("root");
     if (!root) return;
-    installedHomeSnapshot = installedHomeSnapshot || root.innerHTML;
+    var returnToMacShell = isMacDesktopShell();
+    if (returnToMacShell && window.BTCA_LEVEL3 && window.BTCA_LEVEL3.unmount) {
+      try { window.BTCA_LEVEL3.unmount(); } catch (e) { }
+    }
+    level3OpenInFlight = false;
+    if (!returnToMacShell) {
+      installedHomeSnapshot = installedHomeSnapshot || root.innerHTML;
+    } else {
+      installedHomeSnapshot = "";
+    }
     document.body.classList.add("btca-screen-mode");
-    document.body.classList.remove("btca-installed-mode");
+    document.body.classList.remove("btca-installed-mode", "btca-level1-mode", "btca-level3-mode");
     root.innerHTML =
-      '<main class="btca-about-screen">' +
+      '<main class="btca-about-screen' + (returnToMacShell ? " btca-about-screen--mac" : "") + '">' +
       '<header class="btca-screen-header">' +
       '<button class="btca-back-button" type="button" data-btca-back aria-label="Назад">←</button>' +
       '<strong>О проекте</strong>' +
@@ -2377,6 +2396,11 @@
       "</section>" +
       "</main>";
     function goBackAbout() {
+      if (returnToMacShell) {
+        document.body.classList.remove("btca-screen-mode");
+        renderInstalledHome();
+        return;
+      }
       root.innerHTML = installedHomeSnapshot;
       installedHomeSnapshot = "";
       renderInstalledHome();
@@ -2787,22 +2811,67 @@
       installedHomeSnapshot = installedHomeSnapshot || root.innerHTML;
       document.body.classList.add("btca-level1-mode", "btca-level3-mode");
       document.body.classList.remove("btca-installed-mode", "btca-screen-mode");
-      root.innerHTML =
-        '<main class="btca-level1-screen">' +
-        '<header class="btca-level1-nav">' +
-        '<button class="btca-back-button" type="button" data-btca-level3-back aria-label="Назад">←</button>' +
-        '<strong class="btca-level1-nav__title">Уровень 3 — Продвинутый</strong>' +
-        '<button class="btca-level1-menu-button" type="button" data-btca-level3-menu aria-label="Меню листов"><span></span><span></span><span></span></button>' +
-        "</header>" +
-        '<section class="btca-level1-titlebar" data-btca-level3-titlebar></section>' +
-        '<section class="btca-level1-content" data-btca-level3-content></section>' +
-        '<div class="btca-level1-menu-layer" data-btca-level3-menu-layer hidden></div>' +
-        '<div class="btca-level1-menu-layer" data-btca-level3-picker hidden></div>' +
-        '<div class="btca-level1-menu-layer" data-btca-level3-baza-menu-layer hidden></div>' +
-        '<div class="btca-level1-menu-layer" data-btca-level3-baza-id-layer hidden></div>' +
-        '<div class="btca-level1-menu-layer" data-btca-level3-baza-delete-layer hidden></div>' +
-        '<div class="btca-l2-baza-toast-host" data-btca-level3-baza-toast hidden></div>' +
-        "</main>";
+      var macShell = isMacDesktopShell();
+      if (macShell) document.body.classList.add("btca-mac-desktop");
+
+      if (macShell) {
+        root.innerHTML =
+          '<main class="btca-level1-screen btca-mac-shell">' +
+          '<div class="btca-mac-accent" aria-hidden="true"></div>' +
+          '<header class="btca-mac-topbar">' +
+          '<div class="btca-mac-topbar__left">' +
+          '<div class="btca-mac-menu-host">' +
+          '<button type="button" class="btca-mac-menu-btn" data-btca-mac-main-menu aria-label="Меню" aria-expanded="false" aria-haspopup="menu">' +
+          '<span class="btca-mac-menu-btn__lines" aria-hidden="true"></span></button>' +
+          '<div class="btca-mac-main-menu" data-btca-mac-main-menu-panel role="menu" hidden>' +
+          '<button type="button" class="btca-mac-main-menu__item" role="menuitem" data-btca-route="account-update">Аккаунт | Обновление</button>' +
+          '<button type="button" class="btca-mac-main-menu__item" role="menuitem" data-btca-route="about">О проекте</button>' +
+          '<p class="btca-mac-main-menu__hint btca-mac-main-menu__hint--offline" data-btca-mac-offline-hint hidden>Режим оффлайн доступен...</p>' +
+          "</div></div>" +
+          '<div class="btca-mac-brand">' +
+          '<div class="btca-mac-brand__logo-wrap"><img class="btca-mac-brand__logo" src="' +
+          escapeHtml(assetPath("branding/logo3.png")) +
+          '" alt="" width="40" height="40" decoding="async" /></div>' +
+          '<div class="btca-mac-brand__text">' +
+          '<div class="btca-mac-brand__title">Уровень 3 — Продвинутый</div>' +
+          '<div class="btca-mac-brand__subtitle">Бильярдный Тренировочный Комплекс Абриколь</div>' +
+          "</div></div></div>" +
+          '<div class="btca-mac-topbar__right">' +
+          '<div class="btca-mac-tabs" data-btca-mac-tabs aria-label="Подразделы уровня">' +
+          '<button type="button" class="btca-mac-tab is-active" data-btca-mac-sheet="forma">Форма</button>' +
+          '<button type="button" class="btca-mac-tab" data-btca-mac-sheet="baza">База</button>' +
+          '<button type="button" class="btca-mac-tab" data-btca-mac-sheet="nav">Упражнения</button>' +
+          '<button type="button" class="btca-mac-tab" data-btca-mac-sheet="polez">Полезности</button>' +
+          "</div>" +
+          '<div class="btca-mac-meta">BTCA-desktop v.10.1 © 2026 Alint\'s R.lab</div>' +
+          "</div></header>" +
+          '<section class="btca-level1-titlebar" data-btca-level3-titlebar></section>' +
+          '<section class="btca-level1-content" data-btca-level3-content></section>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-menu-layer hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-picker hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-baza-menu-layer hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-baza-id-layer hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-baza-delete-layer hidden></div>' +
+          '<div class="btca-l2-baza-toast-host" data-btca-level3-baza-toast hidden></div>' +
+          "</main>";
+      } else {
+        root.innerHTML =
+          '<main class="btca-level1-screen">' +
+          '<header class="btca-level1-nav">' +
+          '<button class="btca-back-button" type="button" data-btca-level3-back aria-label="Назад">←</button>' +
+          '<strong class="btca-level1-nav__title">Уровень 3 — Продвинутый</strong>' +
+          '<button class="btca-level1-menu-button" type="button" data-btca-level3-menu aria-label="Меню листов"><span></span><span></span><span></span></button>' +
+          "</header>" +
+          '<section class="btca-level1-titlebar" data-btca-level3-titlebar></section>' +
+          '<section class="btca-level1-content" data-btca-level3-content></section>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-menu-layer hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-picker hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-baza-menu-layer hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-baza-id-layer hidden></div>' +
+          '<div class="btca-level1-menu-layer" data-btca-level3-baza-delete-layer hidden></div>' +
+          '<div class="btca-l2-baza-toast-host" data-btca-level3-baza-toast hidden></div>' +
+          "</main>";
+      }
 
       var back = document.querySelector("[data-btca-level3-back]");
       if (back) {
@@ -2829,6 +2898,8 @@
 
       bootLevel3Module().then(function () {
         return window.BTCA_LEVEL3.mount(main);
+      }).then(function () {
+        if (macShell) wireMacDesktopShell(main);
       }).catch(function (error) {
         if (content) {
           content.innerHTML =
@@ -2860,9 +2931,14 @@
 
   function handleAppNavigation(event) {
     var target = event.target && event.target.closest ? event.target.closest("[data-btca-route]") : null;
-    if (!target || !document.body.classList.contains("btca-installed-mode")) return;
+    if (!target) return;
+    var inHome = document.body.classList.contains("btca-installed-mode");
+    var inMacShell = document.body.classList.contains("btca-mac-desktop") &&
+      document.body.classList.contains("btca-level3-mode");
+    if (!inHome && !inMacShell) return;
     event.preventDefault();
     var route = target.getAttribute("data-btca-route");
+    closeMacMainMenu();
     if (route === "level3") {
       try {
         renderLevel2Screen();
@@ -2878,6 +2954,87 @@
     if (route === "account-update") {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       openAccountLoginPage();
+    }
+  }
+
+  function closeMacMainMenu() {
+    var btn = document.querySelector("[data-btca-mac-main-menu]");
+    var panel = document.querySelector("[data-btca-mac-main-menu-panel]");
+    if (panel) panel.setAttribute("hidden", "hidden");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("is-mac-main-menu-open");
+  }
+
+  function syncMacSheetTabs(activeKey) {
+    var tabs = document.querySelectorAll("[data-btca-mac-sheet]");
+    Array.prototype.forEach.call(tabs, function (tab) {
+      var key = tab.getAttribute("data-btca-mac-sheet");
+      tab.classList.toggle("is-active", key === activeKey);
+    });
+  }
+
+  function wireMacDesktopShell(main) {
+    if (!main || !isMacDesktopShell()) return;
+    var menuBtn = main.querySelector("[data-btca-mac-main-menu]");
+    var menuPanel = main.querySelector("[data-btca-mac-main-menu-panel]");
+    if (menuBtn && menuPanel) {
+      menuBtn.addEventListener("click", function (event) {
+        if (event) event.preventDefault();
+        var open = menuPanel.hasAttribute("hidden");
+        if (open) {
+          menuPanel.removeAttribute("hidden");
+          menuBtn.setAttribute("aria-expanded", "true");
+          document.body.classList.add("is-mac-main-menu-open");
+        } else {
+          closeMacMainMenu();
+        }
+      });
+      document.addEventListener("pointerdown", function macMenuOutside(ev) {
+        if (!document.body.classList.contains("is-mac-main-menu-open")) return;
+        if (ev.target && ev.target.closest && ev.target.closest(".btca-mac-menu-host")) return;
+        closeMacMainMenu();
+      }, true);
+    }
+
+    var hint = main.querySelector("[data-btca-mac-offline-hint]");
+    if (hint) {
+      var offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (offline) hint.removeAttribute("hidden");
+      else hint.setAttribute("hidden", "hidden");
+    }
+
+    var tabsHost = main.querySelector("[data-btca-mac-tabs]");
+    if (tabsHost) {
+      tabsHost.addEventListener("click", function (event) {
+        var tab = event.target && event.target.closest
+          ? event.target.closest("[data-btca-mac-sheet]")
+          : null;
+        if (!tab) return;
+        var key = tab.getAttribute("data-btca-mac-sheet");
+        if (!key || !window.BTCA_LEVEL3 || !window.BTCA_LEVEL3.setSheet) return;
+        window.BTCA_LEVEL3.setSheet(key);
+        syncMacSheetTabs(key);
+      });
+    }
+
+    if (window.BTCA_LEVEL3 && typeof window.BTCA_LEVEL3.setSheet === "function") {
+      var origSetSheet = window.BTCA_LEVEL3.setSheet;
+      if (!origSetSheet._btcaMacWrapped) {
+        var wrapped = function (key) {
+          origSetSheet(key);
+          syncMacSheetTabs(key);
+        };
+        wrapped._btcaMacWrapped = true;
+        window.BTCA_LEVEL3.setSheet = wrapped;
+      }
+      try {
+        var uiTab = window.BTCA_LEVEL3_DB && window.BTCA_LEVEL3_DB.getUiState
+          ? window.BTCA_LEVEL3_DB.getUiState().tab
+          : "forma";
+        syncMacSheetTabs(uiTab || "forma");
+      } catch (e) {
+        syncMacSheetTabs("forma");
+      }
     }
   }
 
@@ -4943,6 +5100,36 @@
 
     if (gate) gate.setAttribute("hidden", "hidden");
     if (!preserveSplash) hideHomeSplashIndicator();
+
+    // Mac: как Windows — без iOS-дома с кнопками, сразу оболочка Уровня 3.
+    if (isMacDesktopShell()) {
+      if (intro) intro.setAttribute("hidden", "hidden");
+      if (menu) {
+        menu.innerHTML = "";
+        menu.setAttribute("hidden", "hidden");
+      }
+      installedHomeSnapshot = "";
+      syncPortraitMode();
+      markStandaloneShellReady();
+      showHomeOfflineStatusHint(false);
+      if (preserveSplash && panel && panel.classList.contains("btca-home-splash-panel")) {
+        placeHomeSplashPanel("menu");
+        return;
+      }
+      try {
+        renderLevel2Screen();
+      } catch (macHomeErr) {
+        console.error("BTCA Mac Level 3 open failed", macHomeErr);
+      }
+      verifyMediaCacheReady()
+        .then(function (ready) {
+          if (ready) return;
+          return repairStandaloneShell({ deferHome: true });
+        })
+        .catch(function () { });
+      return;
+    }
+
     if (menu) {
       menu.className = "platform-menu btca-work-menu";
       menu.setAttribute("aria-label", "Главное меню БТКА");
