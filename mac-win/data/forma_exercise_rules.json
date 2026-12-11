@@ -1,0 +1,246 @@
+{
+  "schema": "btca.level2.forma.exerciseRules.v1",
+  "generatedAt": "2026-04-30T06:31:18.627Z",
+  "items": [
+    {
+      "b5": 1,
+      "section": "Тренировка чужих прямых",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 2,
+      "section": "Тренировка чужих прямых",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 3,
+      "section": "Тренировка чужих прямых",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 4,
+      "section": "Тренировка чужих прямых",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 5,
+      "section": "Тренировка чужих прямых",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 6,
+      "section": "Тренировка чужих на резке",
+      "tasks": 10,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, null, null]
+    },
+    {
+      "b5": 7,
+      "section": "Тренировка чужих на резке",
+      "tasks": 10,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, null, null]
+    },
+    {
+      "b5": 8,
+      "section": "Тренировка чужих на резке",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 9,
+      "section": "Тренировка чужих на резке",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 10,
+      "section": "Тренировка чужих на резке",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 11,
+      "section": "Тренировка чужих на резке",
+      "tasks": 12,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]
+    },
+    {
+      "b5": 12,
+      "section": "Тренировка чужих на резке",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 13,
+      "section": "Тренировка чужих на резке",
+      "tasks": 5,
+      "requiredByTask": [15, 15, 15, 15, 15, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 14,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 15,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 16,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 17,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 18,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 19,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 20,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 21,
+      "section": "Тренировка свояков",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 22,
+      "section": "Тренировка свояков",
+      "tasks": 2,
+      "requiredByTask": [15, 15, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 23,
+      "section": "Тренировка отыгрышей",
+      "tasks": 2,
+      "requiredByTask": [15, 15, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 24,
+      "section": "Тренировка выходов",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 25,
+      "section": "Тренировка одиночными",
+      "tasks": 1,
+      "requiredByTask": [15, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 26,
+      "section": "Тренировка одиночными",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 27,
+      "section": "Тренировка одиночными",
+      "tasks": 4,
+      "requiredByTask": [15, 15, 15, 15, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 28,
+      "section": "Тренировка одиночными",
+      "tasks": 2,
+      "requiredByTask": [25, 25, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 29,
+      "section": "Тренировка одиночными",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 30,
+      "section": "Тренировка одиночными",
+      "tasks": 6,
+      "requiredByTask": [15, 15, 15, 15, 15, 15, null, null, null, null, null, null]
+    },
+    {
+      "b5": 31,
+      "section": "Игровые тренировки",
+      "tasks": 4,
+      "requiredByTask": [15, 15, 15, 15, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": 32,
+      "section": "Игровые тренировки",
+      "tasks": 1,
+      "requiredByTask": [40, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест1",
+      "section": "Тренировочные тесты",
+      "tasks": 4,
+      "requiredByTask": [30, 30, 30, 30, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест2",
+      "section": "Тренировочные тесты",
+      "tasks": 1,
+      "requiredByTask": [30, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест3",
+      "section": "Тренировочные тесты",
+      "tasks": 6,
+      "requiredByTask": [30, 30, 30, 30, 30, 30, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест4",
+      "section": "Тренировочные тесты",
+      "tasks": 6,
+      "requiredByTask": [30, 30, 30, 30, 30, 30, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест5",
+      "section": "Тренировочные тесты",
+      "tasks": 6,
+      "requiredByTask": [30, 30, 30, 30, 30, 30, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест6",
+      "section": "Тренировочные тесты",
+      "tasks": 6,
+      "requiredByTask": [30, 30, 30, 30, 30, 30, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест7",
+      "section": "Тренировочные тесты",
+      "tasks": 6,
+      "requiredByTask": [30, 30, 30, 30, 30, 30, null, null, null, null, null, null]
+    },
+    {
+      "b5": "Тест8",
+      "section": "Тренировочные тесты",
+      "tasks": 1,
+      "requiredByTask": [80, null, null, null, null, null, null, null, null, null, null, null]
+    }
+  ]
+}

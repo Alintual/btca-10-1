@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.245:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.245:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.247:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.247:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,24 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.206";
-  var LEVEL3_MODULE_VERSION = "10.1.206";
+  var LEVEL1_MODULE_VERSION = "10.1.207";
+  var LEVEL3_MODULE_VERSION = "10.1.207";
+
+  var MAC_WIN_REL_PATHS = [
+    "mac-win/",
+    "mac-win/index.html",
+    "mac-win/splash.html",
+    "mac-win/splash-boot.js",
+    "mac-win/splash-surface.js",
+    "mac-win/bisa-bridge.js",
+    "mac-win/app.js",
+    "mac-win/styles.css",
+    "mac-win/bazaDesktop.js",
+    "mac-win/exerciseStorageKey.js",
+    "mac-win/releaseUiDefaults.generated.js",
+    "mac-win/vendor/html2canvas.js",
+    "manifest-mac.webmanifest",
+  ];
 
   var CORE_REL_PATHS = [
     "",
@@ -2327,7 +2343,6 @@
         escapeHtml(name) +
         "</strong> → Добавить;<br>" +
         "•  Chrome / Edge: значок «Установить» в правой части адресной строки → Установить.<br>" +
-        "Добавляйте в Dock только со страницы …/mac/ (иначе Safari подставит имя iOS).<br>" +
         "Приложение появится в Dock и в папке «Программы». При первом запуске нужен Интернет: приложение проверит аккаунт и загрузит данные для работы offline.</p>" +
         '<p class="prepare-status prepare-status--warning">ВНИМАНИЕ. Если приложение уже установлено, то для корректной работы следует удалить его (Finder → «Программы» пользователя (~/Applications) → ' +
         escapeHtml(name) +
@@ -5769,6 +5784,9 @@
         })
         .filter(Boolean);
       var coreAssets = CORE_REL_PATHS.map(assetPath);
+      if (readPwaTarget() === "mac" || isMacDesktop()) {
+        coreAssets = coreAssets.concat(MAC_WIN_REL_PATHS.map(assetPath));
+      }
       var allAssets = Array.from(new Set(coreAssets.concat(documentAssets)));
 
       return allAssets.reduce(function (promise, asset, index) {
@@ -6268,6 +6286,11 @@
       if (isMacDesktop() || isMacInstallPage()) {
         setPwaTarget("mac");
         applyMacPwaShortcutIdentity();
+      }
+      // Установленное приложение — Windows-рендерер, не iOS shell.
+      if (isStandalone() && isMacDesktop() && isMacInstallPage()) {
+        location.replace(assetPath("mac-win/splash.html"));
+        return;
       }
     } catch (e) { }
     // Browser nonce для входа/OTP; серверный device_id появится только после claim.

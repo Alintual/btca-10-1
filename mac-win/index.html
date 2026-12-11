@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BTCA-macOS 10.1" />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="manifest" href="/btca-10-1/manifest-mac.webmanifest" />
+  <link rel="apple-touch-icon" href="/btca-10-1/apple-touch-icon.png" />
+  <title>BTCA-macOS 10.1</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <svg class="btca-filters-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="btcaLogoHalo" x="-65%" y="-65%" width="230%" height="230%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="5.2" result="blurWide" />
+        <feFlood flood-color="#cfe8ff" flood-opacity="0.28" result="colWide" />
+        <feComposite in="colWide" in2="blurWide" operator="in" result="glowWide" />
+        <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="blurTight" />
+        <feFlood flood-color="#ffffff" flood-opacity="0.42" result="colTight" />
+        <feComposite in="colTight" in2="blurTight" operator="in" result="glowTight" />
+        <feMerge>
+          <feMergeNode in="glowWide" />
+          <feMergeNode in="glowTight" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+  </svg>
+  <div id="trainingLevelAccentBar" class="training-level-accent-bar" hidden aria-hidden="true"></div>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-menu-host">
+          <button type="button" id="btnMainMenu" class="icon-btn" aria-label="Меню" title="Меню" aria-expanded="false"
+            aria-haspopup="menu" aria-controls="appMainMenu">
+            <span class="icon-btn-lines" aria-hidden="true"></span>
+          </button>
+          <div id="appMainMenu" class="app-main-menu" role="menu" aria-hidden="true">
+            <div class="app-main-menu__panel">
+              <button type="button" class="app-main-menu__item app-main-menu__item--account" role="menuitem"
+                data-nav="account">
+                Аккаунт | Обновление
+              </button>
+              <button type="button" class="app-main-menu__item app-main-menu__item--about" role="menuitem"
+                data-nav="about">О проекте</button>
+              <div class="app-main-menu__item app-main-menu__item--scale" role="group" aria-label="Масштаб">
+                <span class="app-main-menu__scale-label">Масштаб</span>
+                <div class="app-main-menu__scale-controls">
+                  <button type="button" class="app-main-menu__scale-btn" id="btnZoomOut" title="Ctrl - Shift - +/-" aria-label="Уменьшить масштаб (Ctrl - Shift - +/-)">−</button>
+                  <span class="app-main-menu__scale-value" id="zoomFactorLabel">100%</span>
+                  <button type="button" class="app-main-menu__scale-btn" id="btnZoomIn" title="Ctrl - Shift - +/-" aria-label="Увеличить масштаб (Ctrl - Shift - +/-)">+</button>
+                </div>
+              </div>
+              <div class="app-main-menu__item app-main-menu__item--scale" role="group" aria-label="Окно">
+                <span class="app-main-menu__scale-label">Окно</span>
+                <div class="app-main-menu__scale-controls">
+                  <button type="button" class="app-main-menu__scale-btn" id="btnWindowWidthOut" title="Ctrl - Alt - +/-" aria-label="Уменьшить ширину окна (Ctrl - Alt - +/-)">−</button>
+                  <span class="app-main-menu__scale-value" id="windowWidthPercentLabel">—%</span>
+                  <button type="button" class="app-main-menu__scale-btn" id="btnWindowWidthIn" title="Ctrl - Alt - +/-" aria-label="Увеличить ширину окна (Ctrl - Alt - +/-)">+</button>
+                </div>
+              </div>
+              <p id="appMainMenuUpdateHint" class="app-main-menu__update-hint is-offline" hidden>Режим оффлайн доступен...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="brand">
+          <div class="logo-wrap" id="logoWrap">
+            <img id="brandLogoImg" class="logo-img" src="" alt="" width="40" height="40" decoding="async" />
+            <div class="logo-fallback" aria-hidden="true"></div>
+          </div>
+          <div class="brand-text">
+            <div id="headerCenterTitle" class="title"></div>
+            <div class="subtitle">Бильярдный Тренировочный Комплекс Абриколь</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="header-tabs" id="headerTabs" aria-label="Подразделы уровня" hidden>
+          <button class="header-tab is-active" type="button" data-l2-tab="forma">Форма</button>
+          <button class="header-tab" type="button" data-l2-tab="baza">База</button>
+          <button class="header-tab" type="button" data-l2-tab="nav">Упражнения</button>
+          <button class="header-tab" type="button" data-l2-tab="polez">Полезности</button>
+        </div>
+        <div id="headerMeta" class="header-meta"></div>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="panel" id="screen-level1" hidden>
+        <div class="row">
+          <button class="ghost" type="button" data-back>← Назад</button>
+        </div>
+        <h1 class="h1">Уровень 1 — Начальный</h1>
+        <p class="lead">Заглушка.</p>
+      </section>
+
+      <section class="screen-level2" id="screen-level2" hidden>
+        <section class="l2-pane is-active" data-l2-pane="forma" role="tabpanel">
+          <div class="sheet sheet-forma">
+            <div class="sheet-toolbar">
+              <div class="sheet-toolbar-left sheet-toolbar-left--forma">
+                <span class="sheet-toolbar-forma-title">Форма ввода</span>
+                <button type="button" class="sheet-toolbar-info" data-sheet-info="forma" title="Функционал" aria-label="Инфо">
+                  <img src="" data-btca-rel="assets/branding/info.png" alt="" decoding="async" />
+                </button>
+                <div id="statusLine" class="status-line sheet-toolbar-status-after-info" aria-live="polite"></div>
+              </div>
+              <div class="sheet-toolbar-right">
+                <button class="btn-save-forma" type="button" id="btnSave" disabled>
+                  <img class="btn-save-forma__icon" src="" data-btca-rel="assets/branding/baza.png" alt="" width="24"
+                    height="24" decoding="async" />
+                  <span class="btn-save-forma__label">Записать</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="sheet-scroll">
+              <div class="sheet-table-wrap" role="region" aria-label="Таблица ввода результатов">
+                <table class="sheet-table" id="resultsTable">
+                  <thead>
+                    <tr>
+                      <th class="w-date">Дата</th>
+                      <th class="w-ex">Упражнение</th>
+                      <th class="w-task">Задача</th>
+                      <th class="w-req">Требуемое число<br />ударов</th>
+                      <th class="w-ok">Число успешных<br />ударов</th>
+                      <th class="w-pct">%</th>
+                    </tr>
+                  </thead>
+                  <tbody id="resultsBody"></tbody>
+                </table>
+              </div>
+
+              <div class="sheet-media" aria-label="Изображение упражнения и инструкция">
+                <div class="sheet-media-frame">
+                  <img id="exerciseImage" class="exercise-image" alt="" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="l2-pane" data-l2-pane="baza" role="tabpanel" hidden>
+          <div class="sheet sheet-nav">
+            <div id="bazaSheetToolbar" class="sheet-toolbar sheet-toolbar-nav">
+              <div class="sheet-toolbar-left sheet-toolbar-left--baza">
+                <div class="baza-toolbar-menu-host">
+                  <button type="button" id="btnBazaMenu" class="icon-btn" aria-label="Меню базы данных" title="Меню"
+                    aria-expanded="false" aria-haspopup="menu" aria-controls="bazaSheetMenu">
+                    <span class="icon-btn-dots" aria-hidden="true"></span>
+                  </button>
+                  <div id="bazaSheetMenu" class="baza-sheet-menu" role="menu" aria-hidden="true">
+                    <div id="bazaSheetMenuPanelL1" class="baza-sheet-menu__panel">
+                      <button type="button" class="baza-sheet-menu__item" role="menuitem" data-baza-menu-action="deleteOwn">
+                        <span class="baza-sheet-menu__icon" aria-hidden="true">🔴</span>
+                        <span class="baza-sheet-menu__label">Удалить данные</span>
+                      </button>
+                      <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                        data-baza-menu-action="screenshot">
+                        <span class="baza-sheet-menu__icon baza-sheet-menu__icon--camera" aria-hidden="true">📷</span>
+                        <span class="baza-sheet-menu__label">Скриншот</span>
+                      </button>
+                    </div>
+                    <div id="bazaSheetMenuPanelL2" class="baza-sheet-menu__panel" hidden>
+                      <button type="button" class="baza-sheet-menu__item" role="menuitem" data-baza-menu-action="export">
+                        <span class="baza-sheet-menu__icon baza-sheet-menu__icon--triangle baza-sheet-menu__icon--export" aria-hidden="true"></span>
+                        <span class="baza-sheet-menu__label">Экспорт</span>
+                      </button>
+                      <div class="baza-sheet-menu__import-host">
+                        <button type="button"
+                          class="baza-sheet-menu__item baza-sheet-menu__item--has-submenu" role="menuitem"
+                          data-baza-menu-action="importToggle" aria-expanded="false" aria-haspopup="menu"
+                          aria-controls="bazaImportSubmenu">
+                          <span class="baza-sheet-menu__icon baza-sheet-menu__icon--triangle baza-sheet-menu__icon--menu-import" aria-hidden="true"></span>
+                          <span class="baza-sheet-menu__label">Импорт</span>
+                        </button>
+                      </div>
+                      <div class="baza-sheet-menu__delete-host">
+                        <button type="button"
+                          class="baza-sheet-menu__item baza-sheet-menu__item--has-submenu" role="menuitem"
+                          data-baza-menu-action="deleteToggle" aria-expanded="false" aria-haspopup="menu"
+                          aria-controls="bazaDeleteSubmenu">
+                          <span class="baza-sheet-menu__icon" aria-hidden="true">🔴</span>
+                          <span class="baza-sheet-menu__label">Удалить данные</span>
+                        </button>
+                      </div>
+                      <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                        data-baza-menu-action="screenshot">
+                        <span class="baza-sheet-menu__icon baza-sheet-menu__icon--camera" aria-hidden="true">📷</span>
+                        <span class="baza-sheet-menu__label">Скриншот</span>
+                      </button>
+                      <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                        data-baza-menu-action="showAll">
+                        <span class="baza-sheet-menu__icon baza-sheet-menu__icon--show-all" aria-hidden="true">Σ</span>
+                        <span class="baza-sheet-menu__label">Показать всё</span>
+                      </button>
+                    </div>
+                    <div id="bazaDeleteSubmenu" class="baza-sheet-menu__subpanel-anchor">
+                      <div class="baza-sheet-menu__subpanel" role="group" aria-label="Удалить данные">
+                        <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                          data-baza-menu-action="deleteOwn">
+                          <span class="baza-sheet-menu__icon baza-sheet-menu__icon--dot baza-sheet-menu__icon--own"
+                            aria-hidden="true"></span>
+                          <span class="baza-sheet-menu__label">Текущие</span>
+                        </button>
+                        <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                          data-baza-menu-action="deleteForeign">
+                          <span class="baza-sheet-menu__icon baza-sheet-menu__icon--dot baza-sheet-menu__icon--import"
+                            aria-hidden="true"></span>
+                          <span class="baza-sheet-menu__label">По импорту</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="bazaImportSubmenu" class="baza-sheet-menu__subpanel-anchor">
+                      <div class="baza-sheet-menu__subpanel" role="group" aria-label="Импорт">
+                        <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                          data-baza-menu-action="importView">
+                          <span class="baza-sheet-menu__icon baza-sheet-menu__icon--triangle baza-sheet-menu__icon--import-view"
+                            aria-hidden="true"></span>
+                          <span class="baza-sheet-menu__label">Просмотр</span>
+                        </button>
+                        <button type="button" class="baza-sheet-menu__item" role="menuitem"
+                          data-baza-menu-action="importOverwrite">
+                          <span class="baza-sheet-menu__icon baza-sheet-menu__icon--triangle baza-sheet-menu__icon--import-overwrite"
+                            aria-hidden="true"></span>
+                          <span class="baza-sheet-menu__label">Перезапись</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span class="sheet-toolbar-baza-title">База данных</span>
+                <button type="button" class="sheet-toolbar-info" data-sheet-info="baza" title="Функционал" aria-label="Инфо">
+                  <img src="" data-btca-rel="assets/branding/info.png" alt="" decoding="async" />
+                </button>
+                <div class="status-line sheet-toolbar-baza-empty" aria-live="polite">пуста</div>
+              </div>
+              <div class="nav-toolbar-right nav-toolbar-right--baza">
+                <div class="nav-toolbar-controls" aria-label="Фильтры базы данных">
+                  <div class="nav-filter nav-filter--baza-period" id="bazaPeriodFilter">
+                    <div class="nav-filter-label">Период</div>
+                    <div class="baza-period-dates" role="group" aria-label="Период">
+                      <div class="forma-date-stack baza-toolbar-date-stack">
+                        <button type="button" id="bazaPeriodFromFace" class="forma-date-face baza-toolbar-date-face"
+                          aria-label="Дата начала периода, открыть календарь" aria-haspopup="dialog">
+                          —
+                        </button>
+                        <input type="date" id="bazaPeriodFrom" class="forma-date-native baza-toolbar-date-native"
+                          tabindex="-1" aria-hidden="true" />
+                      </div>
+                      <div class="forma-date-stack baza-toolbar-date-stack">
+                        <button type="button" id="bazaPeriodToFace" class="forma-date-face baza-toolbar-date-face"
+                          aria-label="Дата окончания периода, открыть календарь" aria-haspopup="dialog">
+                          —
+                        </button>
+                        <input type="date" id="bazaPeriodTo" class="forma-date-native baza-toolbar-date-native"
+                          tabindex="-1" aria-hidden="true" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="nav-filter" id="bazaExerciseFilter">
+                    <div class="nav-filter-label">Упражнение</div>
+                    <div class="exercise-picker nav-filter-picker">
+                      <button type="button" id="bazaExerciseBtn" class="exercise-btn" aria-haspopup="listbox"
+                        aria-expanded="false">
+                        —
+                      </button>
+                      <div id="bazaExerciseMenu" class="exercise-menu" hidden></div>
+                      <select id="bazaExerciseSelect" class="exercise-native-select" aria-hidden="true" tabindex="-1"
+                        style="display: none"></select>
+                    </div>
+                  </div>
+
+                  <div class="nav-filter" id="bazaTaskFilter">
+                    <div class="nav-filter-label">Задача</div>
+                    <div class="exercise-picker nav-filter-picker">
+                      <button type="button" id="bazaTaskBtn" class="exercise-btn" aria-haspopup="listbox"
+                        aria-expanded="false">
+                        Все
+                      </button>
+                      <div id="bazaTaskMenu" class="exercise-menu" hidden></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="nav-body baza-body">
+              <div id="bazaDiagramPanel" class="baza-diagram-panel"
+                aria-label="Успешные удары по упражнению за период (диаграмма)">
+                <h2 class="baza-diagram-panel__title">УСПЕШНЫЕ УДАРЫ ПО УПРАЖНЕНИЮ ЗА ПЕРИОД</h2>
+                <div class="baza-diagram-panel__inner" aria-label="Диаграмма и легенда">
+                  <div class="baza-diagram-plot" aria-label="Диаграмма процента по датам"></div>
+                  <div id="bazaDiagramLegend" class="baza-diagram-legend" aria-label="Легенда задач"></div>
+                </div>
+              </div>
+              <div class="sheet-table-wrap baza-period-results-wrap" role="region"
+                aria-label="Таблица базы данных (результаты фильтрации)">
+                <table class="sheet-table baza-period-results-table" aria-label="База: отфильтрованные данные">
+                  <thead>
+                    <tr>
+                      <th class="w-date">Дата</th>
+                      <th class="w-ex">Упражнение</th>
+                      <th class="w-task">Задачи</th>
+                      <th class="w-req">Требуется</th>
+                      <th class="w-ok">Успех</th>
+                      <th class="w-pct">%</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bazaPeriodResultsBody">
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                    <tr>
+                      <td class="w-date"></td>
+                      <td class="w-ex"></td>
+                      <td class="w-task"></td>
+                      <td class="w-req"></td>
+                      <td class="w-ok"></td>
+                      <td class="w-pct"></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="baza-scroll-bottom-spacer" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="l2-pane" data-l2-pane="nav" role="tabpanel" hidden>
+          <div class="sheet sheet-nav">
+            <div class="sheet-toolbar sheet-toolbar-nav">
+              <div class="sheet-toolbar-left sheet-toolbar-left--nav">
+                <span class="sheet-toolbar-nav-title">Упражнения</span>
+                <button type="button" class="sheet-toolbar-info" data-sheet-info="nav" title="Функционал" aria-label="Инфо">
+                  <img src="" data-btca-rel="assets/branding/info.png" alt="" decoding="async" />
+                </button>
+                <div id="navStatusLine" class="status-line sheet-toolbar-status-after-info" aria-live="polite"></div>
+              </div>
+              <div class="nav-toolbar-right nav-toolbar-right--nav">
+                <div class="nav-toolbar-controls" aria-label="Фильтры листа «Упражнения»">
+                  <div class="nav-filter" id="navExerciseFilter">
+                    <div class="nav-filter-label">Упражнение</div>
+                    <div class="exercise-picker nav-filter-picker">
+                      <button type="button" id="navExerciseBtn" class="exercise-btn" aria-haspopup="listbox"
+                        aria-expanded="false">
+                        Все
+                      </button>
+                      <div id="navExerciseMenu" class="exercise-menu" hidden></div>
+                    </div>
+                  </div>
+
+                  <div class="nav-filter" id="navSectionFilter">
+                    <div class="nav-filter-label">Раздел</div>
+                    <div class="exercise-picker nav-filter-picker">
+                      <button type="button" id="navSectionBtn" class="exercise-btn" aria-haspopup="listbox"
+                        aria-expanded="false">
+                        Все
+                      </button>
+                      <div id="navSectionMenu" class="exercise-menu" hidden></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="nav-body">
+              <div id="navCardsScroll" class="nav-cards-scroll" tabindex="0" aria-label="Упражнения (прокрутка)">
+                <div id="navCards" class="nav-cards"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="l2-pane" data-l2-pane="polez" role="tabpanel" hidden>
+          <div class="sheet sheet-nav">
+            <div class="sheet-toolbar sheet-toolbar-nav sheet-toolbar-polez">
+              <div class="sheet-toolbar-left sheet-toolbar-left--polez">
+                <span class="sheet-toolbar-polez-title">Полезности</span>
+                <button type="button" class="sheet-toolbar-info" data-sheet-info="polez" title="Функционал" aria-label="Инфо">
+                  <img src="" data-btca-rel="assets/branding/info.png" alt="" decoding="async" />
+                </button>
+              </div>
+              <div class="polez-toolbar-center" aria-label="Каталог полезностей">
+                <div class="nav-filter" id="polezCatalogFilter">
+                  <div class="nav-filter-label">Каталог</div>
+                  <div class="exercise-picker nav-filter-picker">
+                    <button type="button" id="polezCatalogBtn" class="exercise-btn polez-catalog-btn"
+                      aria-haspopup="listbox" aria-expanded="false">
+                      Весь список
+                    </button>
+                    <div id="polezCatalogMenu" class="exercise-menu polez-catalog-menu" hidden></div>
+                  </div>
+                </div>
+              </div>
+              <div class="polez-toolbar-caption-wrap">
+                <p class="polez-toolbar-caption">Справочные пособия</p>
+              </div>
+            </div>
+
+            <div class="nav-body">
+              <div id="polezCardsScroll" class="nav-cards-scroll" tabindex="0" aria-label="Полезности (прокрутка)">
+                <div id="polezCards" class="nav-cards"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="panel" id="screen-about" hidden>
+        <div class="row">
+          <button class="ghost" type="button" data-back>← Назад</button>
+        </div>
+        <h1 class="h1">О проекте</h1>
+        <p class="lead">
+          БТКА / BTCA — тренировочный комплекс для русской пирамиды: упражнения, ввод результатов, лист «Упражнения»,
+          база прогресса и справочные материалы.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <button type="button" id="btnPolezForward" class="polez-forward-btn" title="Описание" aria-label="Описание">
+    <!-- disсript.png: «с» — кириллица (U+0441), как в assets/branding -->
+    <img id="polezForwardImg" class="polez-forward-btn__img" src="" data-btca-rel="assets/branding/disсript.png" alt=""
+      decoding="async" />
+  </button>
+
+  <div id="polezDescOverlay" class="polez-desc-overlay" aria-hidden="true" tabindex="-1">
+    <div class="polez-desc-section" id="polezDescSection" hidden></div>
+    <div class="polez-desc-doc-section" id="polezDescDocSection" hidden></div>
+    <div class="polez-desc-heading" id="polezDescHeading"></div>
+    <div class="polez-desc-body" id="polezDescBody"></div>
+  </div>
+
+  <div id="aboutProjectOverlay" class="about-project-overlay" aria-hidden="true" tabindex="-1">
+    <div class="about-project-heading" id="aboutProjectHeading"></div>
+    <div class="about-project-body polez-desc-body" id="aboutProjectBody"></div>
+    <div class="about-project-post polez-desc-body" id="aboutProjectPost"></div>
+  </div>
+
+  <div id="sheetInfoRoot" class="sheet-info-root" hidden aria-hidden="true">
+    <button type="button" class="sheet-info-backdrop" id="sheetInfoBackdrop" aria-label="Закрыть"></button>
+    <div class="sheet-info-clip">
+      <div class="sheet-info-panel" role="dialog" aria-modal="true" aria-labelledby="sheetInfoTitle" tabindex="-1">
+        <h2 class="sheet-info-panel__title" id="sheetInfoTitle"></h2>
+        <div class="sheet-info-panel__body" id="sheetInfoBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" id="btnNavUp" class="nav-up-btn" title="Наверх" aria-label="Наверх">
+    <img id="navUpImg" class="nav-up-btn__img" src="" data-btca-rel="assets/branding/up_list.png" alt="" decoding="async" />
+  </button>
+
+  <button type="button" id="btnNavDown" class="nav-down-btn" title="Вниз" aria-label="Вниз">
+    <img id="navDownImg" class="nav-down-btn__img" src="" data-btca-rel="assets/branding/up_list.png" alt=""
+      decoding="async" />
+  </button>
+
+  <button type="button" id="btnBazaUp" class="baza-up-btn" title="Наверх" aria-label="Наверх">
+    <img id="bazaUpImg" class="baza-up-btn__img" src="" data-btca-rel="assets/branding/up_list.png" alt=""
+      decoding="async" />
+  </button>
+
+  <button type="button" id="btnBazaDown" class="baza-down-btn" title="Вниз" aria-label="Вниз">
+    <img id="bazaDownImg" class="baza-down-btn__img" src="" data-btca-rel="assets/branding/up_list.png" alt=""
+      decoding="async" />
+  </button>
+
+  <div id="bazaScreenshotFreeze" class="baza-screenshot-freeze" hidden aria-hidden="true"></div>
+
+  <div id="bazaIdentifierDialog" class="baza-confirm-overlay" aria-hidden="true" data-mode="">
+    <div class="baza-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="bazaIdentifierDialogTitle">
+      <p id="bazaIdentifierDialogTitle" class="baza-confirm-message">Идентификатор</p>
+      <div id="bazaIdentifierInputRow" class="baza-confirm-field">
+        <input type="text" id="bazaIdentifierInput" class="baza-confirm-input" maxlength="32" autocomplete="off"
+          spellcheck="false" aria-describedby="bazaIdentifierInputError" />
+        <p id="bazaIdentifierInputError" class="baza-confirm-input-error" hidden role="alert"></p>
+      </div>
+      <div class="baza-confirm-actions">
+        <button type="button" id="bazaIdentifierCancel" class="baza-confirm-icon-btn baza-confirm-icon-btn--close"
+          title="Закрыть" aria-label="Закрыть">
+          <img src="" data-btca-rel="assets/branding/cross.png" alt="" decoding="async" />
+        </button>
+        <button type="button" id="bazaIdentifierConfirm" class="baza-confirm-icon-btn" title="Подтвердить"
+          aria-label="Подтвердить" disabled>
+          <img src="" data-btca-rel="assets/branding/gal.png" alt="" decoding="async" />
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bazaConfirmDialog" class="baza-confirm-overlay" aria-hidden="true" data-mode="" data-target="">
+    <div class="baza-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="bazaConfirmMessage">
+      <p id="bazaConfirmMessage" class="baza-confirm-message"></p>
+      <div id="bazaConfirmInputRow" class="baza-confirm-field" hidden>
+        <input type="text" id="bazaConfirmInput" class="baza-confirm-input" maxlength="32" autocomplete="off"
+          spellcheck="false" aria-describedby="bazaConfirmInputError" />
+        <p id="bazaConfirmInputError" class="baza-confirm-input-error" hidden role="alert"></p>
+      </div>
+      <div class="baza-confirm-actions">
+        <button type="button" id="bazaConfirmClose" class="baza-confirm-icon-btn baza-confirm-icon-btn--close"
+          title="Закрыть" aria-label="Закрыть">
+          <img src="" data-btca-rel="assets/branding/cross.png" alt="" decoding="async" />
+        </button>
+        <button type="button" id="bazaConfirmOk" class="baza-confirm-icon-btn" title="Подтвердить"
+          aria-label="Подтвердить" disabled>
+          <img id="bazaConfirmOkImg" src="" data-btca-rel="assets/branding/gal.png" alt="" decoding="async" />
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bazaResultDialog" class="baza-confirm-overlay baza-confirm-overlay--result" aria-hidden="true"
+    aria-live="polite">
+    <div class="baza-confirm-panel baza-confirm-panel--result" role="status">
+      <p id="bazaResultMessage" class="baza-confirm-message"></p>
+    </div>
+  </div>
+
+  <div id="licenseGateRoot" class="license-gate" hidden aria-hidden="true">
+    <div class="license-gate__card" role="alertdialog" aria-labelledby="licenseGateTitle" aria-describedby="licenseGateMessage">
+      <p id="licenseGateTitle" class="license-gate__title"></p>
+      <p id="licenseGateMessage" class="license-gate__message"></p>
+    </div>
+  </div>
+
+  <script src="./bisa-bridge.js"></script>
+  <script src="./vendor/html2canvas.js"></script>
+  <script src="./exerciseStorageKey.js"></script>
+  <script src="./bazaDesktop.js"></script>
+  <script src="./releaseUiDefaults.generated.js"></script>
+  <script src="./app.js"></script>
+</body>
+
+</html>

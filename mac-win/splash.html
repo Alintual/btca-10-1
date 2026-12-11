@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BTCA-macOS 10.1</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BTCA-macOS 10.1" />
+  <meta name="theme-color" content="#1f4f5c" />
+  <link rel="manifest" href="/btca-10-1/manifest-mac.webmanifest" />
+  <link rel="apple-touch-icon" href="/btca-10-1/apple-touch-icon.png" />
+  <style>
+    /*
+      Фрагмент стартового PWA (btca-installed-mode, смартфон):
+      intro + hero (logo → splash.gif) + пирамида + диагональные фразы.
+      Кегли/отступы — из install-ios.css при root 17px (rem/17 ≡ px).
+    */
+    :root {
+      /* PWA ×0.85, затем ещё −10% ко всему окну/композиции */
+      --ui-scale: 0.765;
+      --splash-ring: calc(11px * var(--ui-scale));
+      --splash-bg: #1f4f5c;
+      /* Подложка: 20% цвета (100% = полный #1f4f5c) */
+      --splash-underlay: rgba(31, 79, 92, 0.2);
+      --splash-pct: #d31472;
+      /* PWA .btca-installed-mode .home__logo */
+      --pwa-logo: calc(106.92px * var(--ui-scale));
+      /* PWA gif max 360 × aspect 100/42, ещё −15% к индикатору */
+      --splash-indicator-scale: 0.85;
+      --splash-gif-w: calc(360px * var(--ui-scale) * var(--splash-indicator-scale));
+      --splash-gif-h: calc(var(--splash-gif-w) * 42 / 100);
+      font-size: calc(17px * var(--ui-scale));
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    *:focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      /* Не transparent: на Win frameless+transparent alpha=0 даёт белую полосу («атавизм»). */
+      background: var(--splash-underlay);
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      height: 100%;
+      font-size: calc(17px * var(--ui-scale));
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    body {
+      height: 100%;
+      min-height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      color: #ffffff;
+    }
+
+    /* Прямоугольная подложка = фон окна; padding — видимая окантовка вокруг карточки. */
+    .splash-shell {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: var(--splash-ring);
+      box-sizing: border-box;
+      background: transparent;
+      border-radius: 0;
+    }
+
+    /* Непрозрачный зелёный квадрат со скруглением — тексты, индикатор, картинка. */
+    .splash-card {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: var(--splash-bg);
+      color: #ffffff;
+      border-radius: calc(14px * var(--ui-scale));
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      padding: calc(12px * var(--ui-scale));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Композиция по центру по горизонтали; чуть ниже оптического центра */
+    .splash-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 100%;
+      max-width: 100%;
+      transform: translateY(4%);
+    }
+
+    /* PWA .btca-installed-mode .home__intro */
+    .home__intro {
+      flex: 0 0 auto;
+      width: 100%;
+      margin-top: calc(8px * var(--ui-scale));
+      margin-bottom: calc(10px * var(--ui-scale));
+      text-align: center;
+      padding: 0 calc(4px * var(--ui-scale));
+    }
+
+    .home__intro .eyebrow {
+      margin: 0 0 calc(4px * var(--ui-scale));
+      color: #ffffff;
+      font-size: 1.1rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-weight: 400;
+      line-height: 1.35;
+    }
+
+    .home__intro .eyebrow--release {
+      margin: 0;
+      color: #c8e2e6;
+      font-size: 1.1rem;
+      font-weight: 400;
+      font-family: inherit;
+      line-height: inherit;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+
+    /* PWA .home__hero / .home__hero-block */
+    .home__hero {
+      position: relative;
+      flex: 0 0 auto;
+      width: 100%;
+      overflow: visible;
+    }
+
+    .home__hero-block {
+      position: relative;
+      width: 100%;
+      max-width: calc(520px * var(--ui-scale));
+      margin: 0 auto;
+      padding-top: 0;
+      overflow: visible;
+    }
+
+    /*
+      В потоке — невидимый слот прежней высоты (пирамида/фразы не съезжают).
+      Сам индикатор — точно в центре окна (fixed к viewport splash).
+    */
+    .home__logo {
+      display: block;
+      position: relative;
+      width: min(100%, var(--splash-gif-w));
+      height: auto;
+      aspect-ratio: 100 / 42;
+      margin: 0 auto calc(14px * var(--ui-scale));
+      overflow: visible;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-indicator-center {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      width: var(--splash-gif-w);
+      aspect-ratio: 100 / 42;
+      pointer-events: none;
+    }
+
+    .btca-boot-splash__gif-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      aspect-ratio: 100 / 42;
+    }
+
+    .btca-boot-splash__gif,
+    #splash-media {
+      display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      position: relative;
+      z-index: 1;
+    }
+
+    #splash-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 0;
+    }
+
+    .ring {
+      width: calc(36px * var(--ui-scale));
+      height: calc(36px * var(--ui-scale));
+      border-radius: 50%;
+      border: calc(3px * var(--ui-scale)) solid rgba(255, 255, 255, 0.22);
+      border-top-color: #ffffff;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* PWA .btca-home-splash-panel .btca-boot-splash__pct-* */
+    .btca-boot-splash__pct,
+    #splash-pct {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      color: var(--splash-pct);
+      /* База 16px, +15%, затем −7% */
+      font-size: calc(16px * 1.15 * 0.93);
+    }
+
+    /* Как BTCA 8.1: .97em / .86em от родителя */
+    #splash-pct-num,
+    .btca-boot-splash__pct-num {
+      font-size: 0.97em;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--splash-pct);
+    }
+
+    #splash-pct-sym,
+    .btca-boot-splash__pct-sym {
+      margin-top: 2px;
+      font-size: 0.86em;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--splash-pct);
+    }
+
+    /* Пирамида из pir.png — тот же footprint, что у 6 кругов (50×46). */
+    .home__logo-pyramid {
+      position: absolute;
+      left: calc(50% - 25px * var(--ui-scale));
+      top: calc(157px * var(--ui-scale) + var(--splash-gif-h) - var(--pwa-logo));
+      width: calc(50px * var(--ui-scale));
+      height: calc(46px * var(--ui-scale));
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .home__logo-pyramid img,
+    .home__logo-pyramid-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      /* Чёрный фон PNG → прозрачный на тёмном splash */
+      mix-blend-mode: screen;
+    }
+
+    .home__tagline-outer {
+      position: relative;
+      width: 100%;
+      margin-top: calc(10px * var(--ui-scale));
+      overflow: visible;
+    }
+
+    .home__tagline-slot {
+      position: relative;
+      min-height: calc(120px * var(--ui-scale));
+      width: 100%;
+      padding-top: calc(20px * var(--ui-scale));
+      padding-bottom: calc(16px * var(--ui-scale));
+      overflow: visible;
+    }
+
+    /* PWA phone phrases (max-width 743) */
+    .home__phrase--one-tablet,
+    .home__phrase--two-tablet {
+      display: none !important;
+    }
+
+    /* Как PWA installed-mode phone: font-weight 500, line-height 22/17 */
+    .home__tagline-slot .home__phrase {
+      position: absolute;
+      margin: 0;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 500;
+      line-height: calc(22 / 17 * 1rem);
+      white-space: pre-wrap;
+    }
+
+    .home__tagline-slot .home__phrase--two span {
+      display: block;
+    }
+
+    .home__tagline-slot .home__phrase--one {
+      top: calc(80px * var(--ui-scale));
+      right: calc(50% - 26px * var(--ui-scale));
+      width: calc(190px * var(--ui-scale));
+      text-align: left;
+      transform: rotate(45deg);
+      transform-origin: top right;
+    }
+
+    .home__tagline-slot .home__phrase--two {
+      top: calc(56px * var(--ui-scale));
+      left: calc(50% + 26px * var(--ui-scale));
+      width: calc(160px * var(--ui-scale));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      transform: translate(calc(-22px * var(--ui-scale)), calc(8px * var(--ui-scale))) rotate(-45deg);
+      transform-origin: bottom left;
+    }
+
+    .home__tagline-slot .home__phrase2-line1 {
+      text-align: right;
+      white-space: pre;
+    }
+
+    .home__tagline-slot .home__phrase2-line2 {
+      align-self: stretch;
+      text-align: left;
+      white-space: pre;
+    }
+
+    #splash-min-btn { display: none !important; }
+
+    #splash-min-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    #splash-min-btn:focus-visible {
+      outline: 1px solid rgba(255, 255, 255, 0.35);
+      outline-offset: 1px;
+    }
+
+    .splash-min-glyph {
+      display: block;
+      width: calc(11px * var(--ui-scale));
+      border-top: calc(2px * var(--ui-scale)) solid #9ca3af;
+    }
+
+    #splash-logo-wrap { display: none !important; }
+    #splash-msg {
+      display: none;
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      margin: 0;
+      text-align: center;
+      color: #f8d7da;
+      font-size: 12px;
+      line-height: 1.35;
+      z-index: 5;
+    }
+  /* mac-win PWA overrides */
+    html, body {
+      margin: 0 !important;
+      height: 100% !important;
+      width: 100% !important;
+      background: var(--splash-underlay) !important;
+      overflow: hidden !important;
+    }
+    body {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+    .splash-shell {
+      flex: 0 0 auto !important;
+      width: 306px !important;
+      height: 306px !important;
+      min-height: 0 !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="splash-shell">
+    <div class="splash-card">
+      <button type="button" id="splash-min-btn" title="Свернуть" aria-label="Свернуть">
+        <span class="splash-min-glyph" aria-hidden="true"></span>
+      </button>
+
+      <!-- Индикатор точно по центру окна; остальные элементы композиции не сдвигаем -->
+      <div class="splash-indicator-center" id="splash-mid" role="img" aria-label="Загрузка">
+        <div class="btca-boot-splash__gif-wrap">
+          <img id="splash-media" class="btca-boot-splash__gif" alt="" />
+          <div id="splash-fallback">
+            <div class="ring" aria-hidden="true"></div>
+          </div>
+          <div id="splash-pct" class="btca-boot-splash__pct" aria-live="polite">
+            <span id="splash-pct-num" class="btca-boot-splash__pct-num">0</span>
+            <span id="splash-pct-sym" class="btca-boot-splash__pct-sym">%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="splash-inner">
+        <div class="home__intro">
+          <p class="eyebrow">Система тренировок БТКА 10.1</p>
+          <p class="eyebrow eyebrow--release" id="splash-version">версия от 11.12.2026</p>
+        </div>
+
+        <div class="home__hero" aria-label="Бильярдный Тренировочный Комплекс Абриколь">
+          <div class="home__hero-block">
+            <div class="home__logo" aria-hidden="true"></div>
+
+            <div class="home__logo-pyramid" aria-hidden="true">
+              <img id="splash-pir" class="home__logo-pyramid-img" alt="" decoding="async" />
+            </div>
+
+            <div class="home__tagline-outer">
+              <div class="home__tagline-slot">
+                <!-- Текст фраз — как PWA install-ios.js (PHRASE_ONE_DEFAULT / PHRASE_TWO_LINE2_BASE) -->
+                <p class="home__phrase home__phrase--one home__phrase--one-default"> Бильярдный
+                  Тренировочный</p>
+                <div class="home__phrase home__phrase--two">
+                  <span class="home__phrase2-line1">Комплекс</span>
+                  <span class="home__phrase2-line2"> Абриколь</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p id="splash-msg" hidden>Подготовка приложения...</p>
+      <div id="splash-logo-wrap" hidden aria-hidden="true">
+        <img id="splash-logo-img" alt="" />
+      </div>
+    </div>
+  </div>
+  <script src="./bisa-bridge.js"></script>
+  <script src="./splash-surface.js"></script>
+  <script src="./splash-boot.js"></script>
+</body>
+
+</html>
