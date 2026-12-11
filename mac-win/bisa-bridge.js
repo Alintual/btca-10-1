@@ -18,6 +18,12 @@
     return BASE + r.replace(/^\//, "");
   }
 
+  var DEVICE_LS = "btca101.deviceId";
+  var DEVICE_COOKIE = "btca101_device";
+  var IDENTITY_URL = BASE + "offline/btca-identity.json";
+  var IDENTITY_CACHE = "btca10-identity";
+  var IDENTITY_IDB = "btca10-identity-db";
+
   function readLs(key) {
     try {
       return String(localStorage.getItem(key) || "").trim();
@@ -26,12 +32,156 @@
     }
   }
 
+  function writeLs(key, value) {
+    try {
+      localStorage.setItem(key, String(value || "").trim());
+    } catch (e) { }
+  }
+
+  function readCookie(name) {
+    try {
+      var parts = String(document.cookie || "").split(";");
+      for (var i = 0; i < parts.length; i++) {
+        var pair = parts[i].trim();
+        if (pair.indexOf(name + "=") === 0) {
+          return decodeURIComponent(pair.slice(name.length + 1)).trim();
+        }
+      }
+    } catch (e) { }
+    return "";
+  }
+
+  function writeDeviceCookie(deviceId) {
+    try {
+      var clean = String(deviceId || "").trim();
+      if (clean.length < 6) return;
+      document.cookie =
+        DEVICE_COOKIE +
+        "=" +
+        encodeURIComponent(clean) +
+        "; path=/btca-10-1/; max-age=" +
+        60 * 60 * 24 * 400 +
+        "; SameSite=Lax";
+    } catch (e) { }
+  }
+
+  function persistDeviceId(deviceId) {
+    var clean = String(deviceId || "").trim();
+    if (clean.length < 6) return "";
+    writeLs(DEVICE_LS, clean);
+    writeDeviceCookie(clean);
+    return clean;
+  }
+
   function emptyDbResult() {
     return { rows: [], items: [], ok: true, empty: true };
   }
 
+  function readIdentityFromIdb() {
+    return new Promise(function (resolve) {
+      try {
+        if (!window.indexedDB) {
+          resolve(null);
+          return;
+        }
+        var req = indexedDB.open(IDENTITY_IDB, 1);
+        req.onerror = function () {
+          resolve(null);
+        };
+        req.onsuccess = function () {
+          try {
+            var db = req.result;
+            if (!db.objectStoreNames.contains("identity")) {
+              resolve(null);
+              return;
+            }
+            var tx = db.transaction("identity", "readonly");
+            var getReq = tx.objectStore("identity").get("current");
+            getReq.onsuccess = function () {
+              resolve(getReq.result || null);
+            };
+            getReq.onerror = function () {
+              resolve(null);
+            };
+          } catch (e) {
+            resolve(null);
+          }
+        };
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  function readIdentityFromCaches() {
+    if (!("caches" in window)) return Promise.resolve(null);
+    return caches
+      .keys()
+      .then(function (names) {
+        var preferred = [IDENTITY_CACHE].concat(
+          names.filter(function (n) {
+            return /:static-install$/.test(n) || n === IDENTITY_CACHE;
+          })
+        );
+        var seen = {};
+        function next(i) {
+          if (i >= preferred.length) return Promise.resolve(null);
+          var name = preferred[i];
+          if (!name || seen[name]) return next(i + 1);
+          seen[name] = true;
+          return caches
+            .open(name)
+            .then(function (cache) {
+              return cache.match(IDENTITY_URL);
+            })
+            .then(function (response) {
+              if (!response) return next(i + 1);
+              return response.json().then(function (data) {
+                if (data && (data.device_id || data.login)) return data;
+                return next(i + 1);
+              });
+            })
+            .catch(function () {
+              return next(i + 1);
+            });
+        }
+        return next(0);
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  /** Как на загрузочной: cookie → localStorage → identityJson → IDB → Cache. */
+  async function resolveDeviceId() {
+    var fromCookie = readCookie(DEVICE_COOKIE);
+    if (fromCookie.length >= 6) return persistDeviceId(fromCookie);
+
+    var fromLs = readLs(DEVICE_LS);
+    if (fromLs.length >= 6) {
+      writeDeviceCookie(fromLs);
+      return fromLs;
+    }
+
+    try {
+      var fromJson = JSON.parse(readLs("btca101.identityJson") || "null");
+      var idJson = fromJson && String(fromJson.device_id || "").trim();
+      if (idJson.length >= 6) return persistDeviceId(idJson);
+    } catch (e) { }
+
+    var fromIdb = await readIdentityFromIdb();
+    var idIdb = fromIdb && String(fromIdb.device_id || "").trim();
+    if (idIdb && idIdb.length >= 6) return persistDeviceId(idIdb);
+
+    var fromCache = await readIdentityFromCaches();
+    var idCache = fromCache && String(fromCache.device_id || "").trim();
+    if (idCache && idCache.length >= 6) return persistDeviceId(idCache);
+
+    return "";
+  }
+
   async function licenseVerify() {
-    var deviceId = readLs("btca101.deviceId");
+    var deviceId = await resolveDeviceId();
     if (!deviceId || deviceId.length < 6) {
       return {
         bound: false,
@@ -67,11 +217,7 @@
       var token = String(data.session_token || readLs("btca101.sessionToken") || "").trim();
       var active = data.subscription_active !== false && !/подписка не активна/i.test(String(data.message || ""));
       var bound = Boolean(data.ok || data.bound || token);
-      if (token) {
-        try {
-          localStorage.setItem("btca101.sessionToken", token);
-        } catch (e) { }
-      }
+      if (token) writeLs("btca101.sessionToken", token);
       return {
         bound: bound,
         subscription_active: active,
