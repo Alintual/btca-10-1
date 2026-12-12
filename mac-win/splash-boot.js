@@ -41,21 +41,15 @@
 
   function boot() {
     var api = window.bisa;
+    // Как Windows: под splash идёт проверка, затем всегда главное окно (licenseGate при отказе).
+    var done = function () { goApp(); };
     if (!api || typeof api.getLicenseBootResult !== "function") {
-      fail("Мост приложения не загружен.");
+      setTimeout(done, 600);
       return;
     }
     Promise.resolve(api.getLicenseBootResult())
-      .then(function (r) {
-        if (r && r.bound !== false && r.subscription_active !== false) {
-          goApp();
-          return;
-        }
-        fail((r && r.message) || "Запуск приложения на этом устройстве не возможен!");
-      })
-      .catch(function () {
-        fail("Нет связи с сервером лицензий.");
-      });
+      .then(done)
+      .catch(done);
   }
 
   if (document.readyState === "loading") {

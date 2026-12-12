@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.250:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.250:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.251:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.251:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.210";
-  var LEVEL3_MODULE_VERSION = "10.1.210";
+  var LEVEL1_MODULE_VERSION = "10.1.211";
+  var LEVEL3_MODULE_VERSION = "10.1.211";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -101,6 +101,7 @@
     "mac-win/app.js",
     "mac-win/styles.css",
     "mac-win/mac-pwa-shell.css",
+    "mac-win/mac-pwa-nav.js",
     "mac-win/bazaDesktop.js",
     "mac-win/exerciseStorageKey.js",
     "mac-win/releaseUiDefaults.generated.js",
@@ -1299,15 +1300,8 @@
   function startMacOfflinePreparation() {
     applyMacPwaShortcutIdentity();
     setPwaTarget("mac");
-    // Safari Add to Dock читает имя из исходного HTML — только /mac/ со статическим BTCA-macOS.
-    if (!isMacInstallPage()) {
-      try {
-        sessionStorage.setItem(OFFLINE_PREP_SESSION_KEY, "1");
-        sessionStorage.setItem(PWA_TARGET_SESSION_KEY, "mac");
-      } catch (_) { }
-      location.assign(assetPath("mac/"));
-      return;
-    }
+    // Одна загрузочная для всех платформ: https://…/btca-10-1/ (без ухода на /mac/).
+    // Имя Dock — через manifest-mac + apple-mobile-web-app-title (см. index.html early script).
     startApplePwaOfflinePreparation("mac");
   }
 
@@ -6298,10 +6292,18 @@
         setPwaTarget("mac");
         applyMacPwaShortcutIdentity();
       }
-      // Установленное приложение — Windows-рендерер, не iOS shell.
-      if (isStandalone() && isMacDesktop() && isMacInstallPage()) {
-        location.replace(assetPath("mac-win/splash.html"));
+      // Старый ярлык /mac/ → единая загрузочная.
+      if (!isStandalone() && isMacInstallPage()) {
+        location.replace(BTCA_BASE);
         return;
+      }
+      // Установленное приложение — Windows splash → UI (с любой страницы scope).
+      if (isStandalone() && isMacDesktop()) {
+        var p = String(location.pathname || "");
+        if (p.indexOf("/mac-win/") < 0) {
+          location.replace(assetPath("mac-win/splash.html"));
+          return;
+        }
       }
     } catch (e) { }
     // Browser nonce для входа/OTP; серверный device_id появится только после claim.

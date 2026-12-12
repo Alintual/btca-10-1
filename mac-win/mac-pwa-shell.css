@@ -1,7 +1,6 @@
 /**
- * BTCA-macOS PWA: размер оболочки как у Windows при старте
- * (MIN_SCREEN_OUTER_WIDTH_PHYSICAL = 1120 в desktop/win main.js).
- * Инфо / О проекте / Описание / Список пособий считаются от листа — совпадут с Win.
+ * BTCA-macOS PWA: оболочка как Windows (1120px) + выравнивание fixed-шапки/полосок.
+ * Цвета — из styles.css Windows (не перебивать градиенты body).
  */
 html.btca-mac-pwa,
 html.btca-mac-pwa body {
@@ -12,27 +11,48 @@ html.btca-mac-pwa body {
 }
 
 html.btca-mac-pwa body {
+  /* как Win: фон из styles.css; оболочка по центру */
   display: flex;
   justify-content: center;
   align-items: stretch;
-  background: #0b1220;
 }
 
 html.btca-mac-pwa .app {
+  --btca-mac-shell-w: 1120px;
+  position: relative;
   width: 100%;
-  max-width: 1120px;
+  max-width: var(--btca-mac-shell-w);
   margin: 0 auto;
   height: 100%;
   height: var(--app-shell-h, 100%);
-  flex: 0 1 1120px;
+  flex: 0 1 var(--btca-mac-shell-w);
   box-sizing: border-box;
-  /* лёгкая граница, чтобы на широком экране было видно «окно» как на Win */
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-html.btca-mac-pwa .training-level-accent-bar {
+/* Малиновая полоса сверху и шапка приложения — ровно ширина оболочки */
+html.btca-mac-pwa .training-level-accent-bar,
+html.btca-mac-pwa .topbar {
   left: 50%;
   right: auto;
-  width: min(1120px, 100%);
+  width: min(var(--btca-mac-shell-w, 1120px), 100%);
+  max-width: 100%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+}
+
+/* Листы и окна под шапкой листа — внутри .app, на всю его ширину */
+html.btca-mac-pwa .main,
+html.btca-mac-pwa .l2-pane,
+html.btca-mac-pwa .sheet {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Затемнение listbox — в пределах оболочки */
+html.btca-mac-pwa .app-picker-backdrop {
+  left: 50%;
+  right: auto;
+  width: min(var(--btca-mac-shell-w, 1120px), 100%);
   transform: translateX(-50%);
 }
