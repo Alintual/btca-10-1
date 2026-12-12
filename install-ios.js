@@ -1219,22 +1219,28 @@
     var ios = replaceWithPlatformButton(iosEl || document.getElementById("btca-static-ios"));
     if (!ios) return null;
     var iosSmall = ios.querySelector("small");
-    // На Mac кнопка iOS не готовит пакет — иначе путаница с macOS (прогресс раньше шёл в iOS).
+    // Одна загрузочная: подпись как у остальных платформ (без «только iPhone/iPad»).
+    if (iosSmall) iosSmall.textContent = "Загрузить все данные для offline";
+    // На Mac пакет готовит кнопка macOS — iOS не запускает prep (иначе путаница прогресса).
     if (isMacDesktop()) {
       ios.disabled = true;
       ios.removeAttribute("aria-busy");
-      if (iosSmall) iosSmall.textContent = "Только на iPhone/iPad";
       ios.onclick = function (event) {
         if (event) event.preventDefault();
-        renderInfo(
-          "iOS/iPadOS",
-          "На компьютере Mac используйте кнопку macOS 14+. Кнопка iOS — только в Safari на iPhone/iPad."
-        );
+        var macBtn = document.getElementById("btca-static-mac");
+        if (macBtn) {
+          var menu = document.querySelector(".platform-menu");
+          if (menu) {
+            menu.querySelectorAll(".platform-group .platform-button").forEach(function (el) {
+              el.classList.toggle("platform-button--selected", el === macBtn);
+            });
+          }
+          try { macBtn.focus(); } catch (_) { }
+        }
       };
       return ios;
     }
     ios.disabled = false;
-    if (iosSmall) iosSmall.textContent = "Загрузить все данные для offline";
     ios.onclick = function (event) {
       if (event) event.preventDefault();
       var menu = document.querySelector(".platform-menu");
