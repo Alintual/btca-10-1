@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.252:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.252:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.253:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.253:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -28,7 +28,7 @@
   var ABOUT_MOBILE_MAIN_TEXT =
     "Приложения проекта разработаны для локальной установки на мобильных устройствах, типа смартфон или планшет с операционными системами Android или iOS/iPadOS и рассчитаны для обучения и тренировки учеников по Системе тренировок БТКА с уровнем подготовки «Уровень 3 — Продвинутый» (Комплект 2 комплекса БТКА).";
   var ABOUT_DESKTOP_MAIN_TEXT =
-    "Приложения проекта разработаны для локальной установки на ПК и ноутбуке с операционными системами Windows и macOS и рассчитаны для обучения и тренировки учеников по Системе тренировок БТКА с уровнем подготовки «Уровень 3 — Продвинутый» (Комплект 2 комплекса БТКА).";
+    "Приложение проекта разработано для локальной установки на ПК или ноутбуке с операционной системой Windows и рассчитано для обучения и тренировки учеников по Системе тренировок БТКА с уровнем подготовки «Уровень 3 — Продвинутый» (Комплект 2 комплекса БТКА).";
   var ABOUT_MOBILE_POST_TEXT =
     "*****\n" +
     "БТКА (Бильярдный Тренировочный Комплекс Абриколь) — это учебно-тренировочный программный комплекс, предназначенный для комплексного обучения игре на русском бильярде, выработки и закрепления практических навыков ведения бильярдной игры в Пирамиду, как самостоятельно, так и с тренером, с применением современных методик и технологий.\n" +
@@ -64,8 +64,8 @@
     "Тренировочный комплекс БТКА в сочетании с уникальной Методологией обучения составляют общую Систему тренировок БТКА школы русского бильярда «Абриколь» г. Красноярск.\n" +
     "<a href=\"https://cloud.mail.ru/public/sujN/mpE8mr6aW\">Методика обучения</a> (pdf).\n" +
     "\n*****\n" +
-    "В состав проекта входят два Приложения — BTCA-Windows 10.1 (дистрибутив .exe) и BTCA-macOS 10.1 (пакет оффлайн PWA).\n" +
-    "Приложения устанавливаются через web-страницу <a href=\"https://clc.li/btca-10-1\">Загрузчик БТКА 10.1</a> при условии регистрации персонального аккаунта и активации подписки.\n" +
+    "В состав проекта входит Приложение — BTCA-Windows 10.1 (дистрибутив .exe).\n" +
+    "Приложение устанавливается через web-страницу <a href=\"https://clc.li/btca-10-1\">Загрузчик БТКА 10.1</a> при условии регистрации персонального аккаунта и активации подписки.\n" +
     "Для регистрации аккаунта требуется:\n" +
     "1. Логин.\n" +
     "2. Пароль.\n" +
@@ -75,10 +75,10 @@
     "•  Количество устройств — 6.\n" +
     "•  Стоимость — по согласованию.\n" +
     "\n*** Служба поддержки проекта — <a href=\"mailto:interual@gmail.com\">interual@gmail.com</a>.\n" +
-    "\nСсылки для загрузки и установки Приложений являются персональными и привязываются к аккаунту и конкретному устройству!\n" +
-    "Для работы Приложений требуется сеть Интернет (режим онлайн) ТОЛЬКО при загрузке, установке/переустановке, после перезапуска Приложений. В режиме работы с Интернет происходит верификация: аккаунта, самого устройства и активность подписки. Во всех других случаях, Приложения полностью функциональны в режиме работы оффлайн.\n" +
+    "\nСсылки для загрузки и установки Приложения являются персональными и привязываются к аккаунту и конкретному устройству!\n" +
+    "Для работы Приложения требуется сеть Интернет (режим онлайн) ТОЛЬКО при загрузке, установке/переустановке, после перезапуска Приложения. В режиме работы с Интернет происходит верификация: аккаунта, самого устройства и активность подписки. Во всех других случаях Приложение полностью функционально в режиме работы оффлайн.\n" +
     "*** Режимы работы онлайн/оффлайн переключаются автоматически.\n" +
-    "\nКаждое Приложение:\n" +
+    "\nПриложение:\n" +
     "•  Содержит специфический (соответствующий уровню подготовки) набор упражнений, задач и тестов (в графическом виде), ранжированных по принципу - \"от простого к сложному\", и сгруппированных в тематические разделы по видам тренировок;\n" +
     "•  Включает необходимые инструкции, методическую и справочную информацию;\n" +
     "•  Обеспечивает возможность ввода, хранения и обработки результатов прогресса выполнения учеником практических заданий для последующего статистического анализа с использованием локальной Базы данных;\n" +
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.212";
-  var LEVEL3_MODULE_VERSION = "10.1.212";
+  var LEVEL1_MODULE_VERSION = "10.1.213";
+  var LEVEL3_MODULE_VERSION = "10.1.213";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -998,7 +998,7 @@
   }
 
   function activePwaPrepareButton() {
-    return document.getElementById(readPwaTarget() === "mac" ? "btca-static-mac" : "btca-static-ios");
+    return document.getElementById("btca-static-ios");
   }
 
   function getEls() {
@@ -1062,9 +1062,9 @@
     return useDesktopAboutText() ? ABOUT_DESKTOP_POST_TEXT : ABOUT_MOBILE_POST_TEXT;
   }
 
-  /** Метка устройства в License/админке: iOS/PWA или macOS/PWA (platform всегда pwa). */
+  /** Метка устройства в License/админке (platform=pwa). Mac снят с разработки. */
   function pwaDeviceLabel() {
-    return isMacDesktop() || readPwaTarget() === "mac" ? "macOS/PWA" : "iOS/PWA";
+    return "iOS/PWA";
   }
 
   function isAndroidDevice() {
@@ -1219,24 +1219,18 @@
     var ios = replaceWithPlatformButton(iosEl || document.getElementById("btca-static-ios"));
     if (!ios) return null;
     var iosSmall = ios.querySelector("small");
-    // Одна загрузочная: подпись как у остальных платформ (без «только iPhone/iPad»).
+    // Одна загрузочная: подпись как у остальных платформ.
+    var iosName = ios.querySelector(".platform-button__name");
+    if (iosName) iosName.textContent = "iOS/iPadOS";
+    var iosVer = ios.querySelector(".platform-button__os-version");
+    if (iosVer) iosVer.textContent = "15+";
     if (iosSmall) iosSmall.textContent = "Загрузить все данные для offline";
-    // На Mac пакет готовит кнопка macOS — iOS не запускает prep (иначе путаница прогресса).
+    // Платформа Mac снята с загрузочной — на desktop Safari iOS-prep не запускаем.
     if (isMacDesktop()) {
       ios.disabled = true;
       ios.removeAttribute("aria-busy");
       ios.onclick = function (event) {
         if (event) event.preventDefault();
-        var macBtn = document.getElementById("btca-static-mac");
-        if (macBtn) {
-          var menu = document.querySelector(".platform-menu");
-          if (menu) {
-            menu.querySelectorAll(".platform-group .platform-button").forEach(function (el) {
-              el.classList.toggle("platform-button--selected", el === macBtn);
-            });
-          }
-          try { macBtn.focus(); } catch (_) { }
-        }
       };
       return ios;
     }
@@ -1255,39 +1249,16 @@
   }
 
   function applyMacPwaShortcutIdentity() {
-    if (!isMacDesktop()) return;
-    try {
-      var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-      if (meta) meta.setAttribute("content", MAC_PWA_SHORTCUT_NAME);
-      var link = document.querySelector('link[rel="manifest"]');
-      if (link) {
-        var href = String(link.getAttribute("href") || "");
-        if (href.indexOf("manifest-mac.webmanifest") < 0) {
-          var vMatch = href.match(/[?&]v=([^&]+)/);
-          var v = vMatch ? vMatch[1] : INSTALL_CACHE.split(":")[0];
-          link.setAttribute("href", assetPath("manifest-mac.webmanifest") + "?v=" + encodeURIComponent(v));
-        }
-      }
-    } catch (_) { }
+    // Mac снят с разработки — identity Dock/manifest-mac больше не ставим.
   }
 
   function ensureMacPrepareButton(macEl) {
-    var mac = replaceWithPlatformButton(macEl || document.getElementById("btca-static-mac"));
-    if (!mac) return null;
-    applyMacPwaShortcutIdentity();
-    var macSmall = mac.querySelector("small");
-    if (macSmall) macSmall.textContent = "Загрузить все данные для offline";
-    mac.onclick = function (event) {
-      if (event) event.preventDefault();
-      var menu = document.querySelector(".platform-menu");
-      if (menu) {
-        menu.querySelectorAll(".platform-group .platform-button").forEach(function (el) {
-          el.classList.toggle("platform-button--selected", el === mac);
-        });
-      }
-      startMacOfflinePreparation();
-    };
-    return mac;
+    // Mac снят с загрузочной / разработки — кнопка отсутствует.
+    var mac = macEl || document.getElementById("btca-static-mac");
+    if (mac && mac.parentNode) {
+      try { mac.parentNode.removeChild(mac); } catch (_) { }
+    }
+    return null;
   }
 
   function startIosOfflinePreparation() {
@@ -1315,10 +1286,9 @@
     var isMac = target === "mac";
     setPwaTarget(target);
     var title = pwaTargetTitle();
-    var btn = document.getElementById(isMac ? "btca-static-mac" : "btca-static-ios");
+    var btn = document.getElementById("btca-static-ios");
     var restoreButton = function () {
-      if (isMac) ensureMacPrepareButton(btn);
-      else ensureIosPrepareButton(btn);
+      ensureIosPrepareButton(btn);
     };
     // Не то устройство — только сообщение, без claim / ID устройства в админке.
     if (!isPwaTargetDevice()) {
@@ -5685,10 +5655,9 @@
   }
 
   function setButtonState(isRunning, label) {
-    var isMac = readPwaTarget() === "mac";
-    var button = document.getElementById(isMac ? "btca-static-mac" : "btca-static-ios");
+    var button = document.getElementById("btca-static-ios");
     if (!button) return;
-    var platformClass = isMac ? "platform-button--mac" : "platform-button--ios";
+    var platformClass = "platform-button--ios";
     button.disabled = isRunning;
     button.className = isRunning
       ? "platform-button " + platformClass + " platform-button--pending"

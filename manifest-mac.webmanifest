@@ -1,7 +1,7 @@
 {
   "name": "BTCA-macOS 10.1",
   "short_name": "BTCA-macOS 10.1",
-  "description": "Web/PWA версия БТКА 10.1 для установки на macOS 14+ и offline-работы (Уровень 3 — Продвинутый).",
+  "description": "Web/PWA версия БТКА 10.1 для установки на iOS/iPadOS 15+ и offline-работы (Уровень 3 — Продвинутый).",
   "lang": "ru",
   "start_url": "/btca-10-1/mac-win/splash.html",
   "scope": "/btca-10-1/",
