@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.216";
+  var VERSION = "10.1.217";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -656,8 +656,9 @@
     var n = numericB5(b5);
     if (n === null || !Number.isFinite(n)) return String(b5);
     var chapter = exerciseChapterForB5(n);
-    if (!chapter) return String(Math.trunc(n));
-    return chapter + "-" + Math.trunc(n);
+    var local = exerciseImageLocalIndex(n);
+    if (!chapter || !local) return String(Math.trunc(n));
+    return chapter + "-" + local;
   }
 
   function optionValueForB5(b5) {
@@ -3533,7 +3534,11 @@
       if (SQLITE && typeof SQLITE.validateL2BackupFileName === "function") {
         var nameCheck = SQLITE.validateL2BackupFileName(name);
         if (!nameCheck.ok) {
-          showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+          showBazaErrorToast(
+            nameCheck.error === "wrong_version"
+              ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+              : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+          );
           return;
         }
       }
@@ -3541,7 +3546,11 @@
       readerBin.onload = function () {
         DB.importBazaBackupSqlite(readerBin.result, file.name).then(function (res) {
           if (!res.ok) {
-            showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+            showBazaErrorToast(
+              res.error === "wrong_version"
+                ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+                : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+            );
             return;
           }
           state.bazaMenuOpen = false;
@@ -3587,7 +3596,11 @@
       if (SQLITE && typeof SQLITE.validateL2BackupFileName === "function") {
         var nameCheck = SQLITE.validateL2BackupFileName(name);
         if (!nameCheck.ok) {
-          showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+          showBazaErrorToast(
+            nameCheck.error === "wrong_version"
+              ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+              : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+          );
           return;
         }
       }
@@ -3599,7 +3612,11 @@
               showBazaErrorToast("Файл не является вашей резервной копией");
               return;
             }
-            showBazaErrorToast(DLG && DLG.TOAST_MSG_IMPORT_ERROR);
+            showBazaErrorToast(
+              res.error === "wrong_version"
+                ? DLG && DLG.TOAST_MSG_IMPORT_WRONG_VERSION
+                : DLG && DLG.TOAST_MSG_IMPORT_ERROR
+            );
             return;
           }
           state.bazaMenuOpen = false;

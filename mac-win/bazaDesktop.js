@@ -574,6 +574,11 @@
       if (r?.error !== "cancelled") {
         if (r?.error === "not_own_backup") {
           showBazaResult("Файл не является вашей резервной копией", "err");
+        } else if (r?.error === "wrong_version") {
+          showBazaResult(
+            "Нельзя импортировать базу другой версии. Нужен файл 10.1 с «101_» в имени.",
+            "err"
+          );
         } else if (r?.error === "wrong_level") {
           showBazaResult("Файл не подходит к этому уровню.", "err");
         } else {
@@ -692,8 +697,14 @@
         const r = await window.bisa.dbBazaImport(deps.getDbLevelKey());
         if (!r?.ok) {
           if (r?.error !== "cancelled") {
-            if (r?.error === "wrong_level") showBazaResult("Файл не подходит к этому уровню.", "err");
-            else showBazaResult("Ошибка импорта", "err");
+            if (r?.error === "wrong_version") {
+              showBazaResult(
+                "Нельзя импортировать базу другой версии. Нужен файл 10.1 с «101_» в имени.",
+                "err"
+              );
+            } else if (r?.error === "wrong_level") {
+              showBazaResult("Файл не подходит к этому уровню.", "err");
+            } else showBazaResult("Ошибка импорта", "err");
           }
           return;
         }

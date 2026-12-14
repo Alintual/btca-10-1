@@ -156,14 +156,25 @@
     return null;
   }
 
-  /** У3/10.1: `{id}101_*.sqlite`; старые У2: `{id}281_*.sqlite`. */
+  /**
+   * Только копии 10.1: в имени обязательно `101_`.
+   * Старые У1/У2 (`281_`, `181_`, без маркера) — отклоняем.
+   */
   function validateL2BackupFileName(fileName) {
-    var parsed = parseBazaBackupFileName(fileName);
-    if (!parsed) return { ok: false, error: "bad_format" };
-    if (parsed.level !== 2) return { ok: false, error: "wrong_level" };
-    if (!parsed.userId) return { ok: false, error: "bad_format" };
-    if (!containsLevelMarker(parsed.id, 2)) return { ok: false, error: "wrong_level" };
-    return { ok: true, userId: parsed.userId, systemId: parsed.id };
+    var base = basename(fileName);
+    if (!base || !/\.sqlite$/i.test(base)) return { ok: false, error: "bad_format" };
+    if (base.toLowerCase().indexOf("101_") < 0) {
+      return { ok: false, error: "wrong_version" };
+    }
+    var v101 = BACKUP_NAME_V101_RE.exec(base);
+    if (!v101) return { ok: false, error: "wrong_version" };
+    var userId101 = sanitizeBazaFileIdentifier(v101[1] || "");
+    if (!userId101) return { ok: false, error: "bad_format" };
+    return {
+      ok: true,
+      userId: userId101,
+      systemId: userId101 + "28.1",
+    };
   }
 
   function isSqliteFileBytes(bytes) {
@@ -269,7 +280,7 @@
 
   /**
    * Проверка резервной копии перед импортом — логика как `importBazaDatabase.ts` на Android.
-   * 10.1: имя `*101_*.sqlite` (старые `*281_*.sqlite`), SQLite, таблица `results`.
+   * 10.1: только имя `*101_*.sqlite`, SQLite, таблица `results`.
    */
   function validateBackupForImport(bytes, fileName, level) {
     var levelNum = level === 2 ? 2 : 1;

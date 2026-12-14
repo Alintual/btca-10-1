@@ -2137,7 +2137,7 @@ function b5FromSelectValue(selValue) {
   return Number.isFinite(n) ? n : s;
 }
 
-/** Номер упражнения как в поле «Упражнение» / в БД после «Записать» (`2-10`, `8-1`). */
+/** Номер упражнения как в поле «Упражнение» / в БД после «Записать» (`2-5`, `8-1` — локально в разделе). */
 function formatBazaExerciseCell(raw) {
   const s = String(raw ?? "").trim();
   if (!s) return "";
@@ -2165,8 +2165,9 @@ function exerciseOptionLabel(b5) {
   const n = numericB5(b5);
   if (n === null || !Number.isFinite(n)) return String(b5);
   const chapter = exerciseChapterForB5(n);
-  if (!chapter) return String(Math.trunc(n));
-  return `${chapter}-${Math.trunc(n)}`;
+  const local = exerciseImageLocalIndex(n);
+  if (!chapter || !local) return String(Math.trunc(n));
+  return `${chapter}-${local}`;
 }
 
 function getPreferredFormaExerciseInitial() {
