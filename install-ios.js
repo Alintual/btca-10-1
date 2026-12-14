@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.257:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.257:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.258:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.258:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.217";
-  var LEVEL3_MODULE_VERSION = "10.1.217";
+  var LEVEL1_MODULE_VERSION = "10.1.218";
+  var LEVEL3_MODULE_VERSION = "10.1.218";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -1221,7 +1221,7 @@
     var iosSmall = ios.querySelector("small");
     // Одна загрузочная: подпись как у остальных платформ.
     var iosName = ios.querySelector(".platform-button__name");
-    if (iosName) iosName.textContent = "iOS/iPadOS";
+    if (iosName) iosName.textContent = "iOS";
     var iosVer = ios.querySelector(".platform-button__os-version");
     if (iosVer) iosVer.textContent = "15+";
     if (iosSmall) iosSmall.textContent = "Загрузить все данные для offline";
@@ -5657,11 +5657,13 @@
   function setButtonState(isRunning, label) {
     var button = document.getElementById("btca-static-ios");
     if (!button) return;
-    var platformClass = "platform-button--ios";
+    // Не сбрасывать --selected: иначе контур снова малиновый, а не серый/белый как у Android/Windows.
     button.disabled = isRunning;
-    button.className = isRunning
-      ? "platform-button " + platformClass + " platform-button--pending"
-      : "platform-button " + platformClass;
+    button.classList.add("platform-button", "platform-button--ios");
+    button.classList.toggle("platform-button--pending", !!isRunning);
+    if (!button.classList.contains("platform-button--selected")) {
+      button.classList.add("platform-button--selected");
+    }
 
     var small = button.querySelector("small");
     if (small) small.textContent = label;
