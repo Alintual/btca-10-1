@@ -137,7 +137,7 @@ const APP_DISPLAY_VERSION_LABEL = "BTCA-desktop v.10.1 © 2026 Alint's R.lab";
 const OFFLINE_STATUS_HINT = "Режим оффлайн доступен...";
 const UPDATE_STATUS_HINT = "Есть обновление...";
 const ZOOM_STORAGE_KEY = "btca_ui_zoom_v1";
-/** Таймер смены жёлтой/зелёной подсказки под «Масштаб». */
+/** Таймер смены жёлтой/зелёной подсказки под «Шрифт». */
 let mainMenuStatusHintTimer = /** @type {ReturnType<typeof setTimeout>|null} */ (null);
 /** Есть более новая дата пакета на сервере (сравнение с локальной установкой). */
 let mainMenuUpdateAvailable = false;
@@ -1125,7 +1125,7 @@ function wireNav() {
   /**
    * Строки Главного меню для клавиатуры:
    * — menuitem = отдельная строка;
-   * — блок «Масштаб»/«Окно» = строка с кнопками ± по горизонтали.
+   * — блок «Шрифт»/«Окно» = строка с кнопками ± по горизонтали.
    * @returns {HTMLElement[][]}
    */
   const getAppMainMenuRows = () => {
@@ -1273,6 +1273,8 @@ function wireNav() {
       try {
         const z = await /** @type {any} */ (window.bisa).nudgeZoom?.(delta);
         await syncZoomLabel(z);
+        /* Zoom меняет CSS innerHeight; без обновления --app-shell-h низ листа поднимается. */
+        syncAppShellHeightAfterRestore();
       } catch {
         /* ignore */
       }
@@ -1509,6 +1511,7 @@ async function restoreZoomFactor() {
   } catch {
     await syncZoomLabel(z);
   }
+  syncAppShellHeightAfterRestore();
 }
 
 /**
@@ -1653,7 +1656,7 @@ const NAV_TRAINING_KIND_ORDER = [
   "8. Тренировочные тесты",
 ];
 
-/** Путь к картинке упражнения в zip/assets: chapterN/N-k.jpg (как PWA). */
+/** Путь к картинке упражнения в zip/assets: chapterN/N-k.jpg (k — номер внутри раздела). */
 function exerciseChapterForB5(/** @type {string|number} */ b5) {
   if (typeof b5 === "string" && b5.indexOf("Тест") === 0) return 8;
   const n = numericB5(b5);
@@ -1668,6 +1671,19 @@ function exerciseChapterForB5(/** @type {string|number} */ b5) {
   return 0;
 }
 
+/** Локальный индекс картинки внутри chapter (1..), не сквозной номер упражнения. */
+function exerciseImageLocalIndex(/** @type {number} */ n) {
+  const nn = Math.trunc(n);
+  if (nn >= 1 && nn <= 5) return nn;
+  if (nn >= 6 && nn <= 13) return nn - 5;
+  if (nn >= 14 && nn <= 22) return nn - 13;
+  if (nn === 23) return 1;
+  if (nn === 24) return 1;
+  if (nn >= 25 && nn <= 30) return nn - 24;
+  if (nn >= 31 && nn <= 32) return nn - 30;
+  return 0;
+}
+
 /** @param {string|number} exerciseValue */
 function exerciseImageRelPath(exerciseValue) {
   const k = String(exerciseValue ?? "").trim();
@@ -1676,9 +1692,9 @@ function exerciseImageRelPath(exerciseValue) {
   const n = numericB5(k);
   if (n === null || !Number.isFinite(n)) return null;
   const chapter = exerciseChapterForB5(n);
-  if (!chapter) return null;
-  const nn = Math.trunc(n);
-  return `assets/level3/exercises/chapter${chapter}/${chapter}-${nn}.jpg`;
+  const local = exerciseImageLocalIndex(n);
+  if (!chapter || !local) return null;
+  return `assets/level3/exercises/chapter${chapter}/${chapter}-${local}.jpg`;
 }
 
 /** @param {string|number} b5 */
@@ -1933,7 +1949,7 @@ async function mapPool(items, limit, fn) {
 }
 
 /**
- * Резолвит `file://` для относительных путей (с кэшем; чанки + несколько чанков параллельно).
+ * Резолвит `file://` для уже распакованных путей (с кэшем; без ленивой распаковки zip).
  * @param {string[]} relPaths
  * @returns {Promise<Map<string, string|null>>}
  */
@@ -1963,6 +1979,35 @@ async function resolveSharedAssetUrls(relPaths) {
 }
 
 /**
+ * Если файла ещё нет в кэше — лениво достаёт JPG упражнений из zip (видимые карточки / Форма).
+ * @param {string[]} relPaths
+ * @returns {Promise<Map<string, string|null>>}
+ */
+async function ensureSharedAssetUrls(relPaths) {
+  const uniq = [...new Set(relPaths.map((r) => String(r ?? "").trim()).filter(Boolean))];
+  if (uniq.length === 0) return new Map();
+
+  const existing = await resolveSharedAssetUrls(uniq);
+  const need = uniq.filter((r) => !existing.get(r));
+  if (need.length === 0) return existing;
+
+  try {
+    /** @type {Record<string, string|null>} */
+    const batch = await /** @type {any} */ (window.bisa).ensureSharedAssets?.(need);
+    if (batch && typeof batch === "object") {
+      for (const rel of need) {
+        const url = batch[rel] ?? null;
+        if (url) sharedAssetUrlCache.set(rel, url);
+      }
+    }
+  } catch {
+    /* ignore — карточка останется без картинки */
+  }
+
+  return new Map(uniq.map((r) => [r, sharedAssetUrlCache.get(r) ?? null]));
+}
+
+/**
  * Один путь; после первого резолва попадает в `sharedAssetUrlCache`.
  * @param {string} rel
  * @returns {Promise<string|null>}
@@ -1972,6 +2017,62 @@ async function getCachedSharedAssetUrl(rel) {
   if (!r) return null;
   const m = await resolveSharedAssetUrls([r]);
   return m.get(r) ?? null;
+}
+
+/**
+ * Один путь с ленивой распаковкой упражнения при необходимости.
+ * @param {string} rel
+ * @returns {Promise<string|null>}
+ */
+async function getOrEnsureSharedAssetUrl(rel) {
+  const r = String(rel ?? "").trim();
+  if (!r) return null;
+  const m = await ensureSharedAssetUrls([r]);
+  return m.get(r) ?? null;
+}
+
+/**
+ * Фон main распаковал exercises — подставить src в ещё pending карточки «Упражнения».
+ * @param {unknown} rels
+ */
+function applyExerciseAssetsReadyFromMain(rels) {
+  const list = Array.isArray(rels)
+    ? rels.map((r) => String(r ?? "").trim()).filter(Boolean)
+    : [];
+  if (!list.length) return;
+  const want = new Set(list);
+
+  void (async () => {
+    const urlMap = await ensureSharedAssetUrls(list);
+    const imgs = document.querySelectorAll('.l2-pane[data-l2-pane="nav"] img[data-btca-rel]');
+    for (const el of imgs) {
+      const im = /** @type {HTMLImageElement} */ (el);
+      const rel = (im.dataset.btcaRel || "").trim();
+      if (!rel || !want.has(rel)) continue;
+      const url = urlMap.get(rel);
+      if (!url) continue;
+      const hadSrc = (im.getAttribute("src") || "").trim();
+      im.dataset.btcaHasUrl = "1";
+      delete im.dataset.btcaPending;
+      delete im.dataset.btcaSrc;
+      if (hadSrc === url && im.complete) {
+        im.dispatchEvent(new Event("load"));
+        continue;
+      }
+      im.src = url;
+      if (im.complete && im.naturalWidth > 0) {
+        im.dispatchEvent(new Event("load"));
+      }
+    }
+  })();
+}
+
+function wireExerciseAssetsReadyFromMain() {
+  try {
+    /** @type {any} */ (window.bisa).onExerciseAssetsReady?.(applyExerciseAssetsReadyFromMain);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Сколько первых карточек листа «Упражнения» грузим сразу (остальные — через IntersectionObserver). */
@@ -1995,9 +2096,9 @@ async function setExerciseImage(b5) {
   const candidates = relPath ? [relPath] : [];
 
   for (const rel of candidates) {
-    // file:// URL from main (shared assets), с кэшем как у листа «Упражнения»
+    // Ленивая распаковка exercises zip при первом показе на «Форме».
     // eslint-disable-next-line no-await-in-loop
-    const url = await getCachedSharedAssetUrl(rel);
+    const url = await getOrEnsureSharedAssetUrl(rel);
     if (url) {
       showImage(url);
       try {
@@ -3105,8 +3206,12 @@ function wireNavCardImageReveal(wrap, img) {
     if (settled) return;
     settled = true;
     try {
+      /* decode() на отдельных JPG в Electron иногда не резолвится — без таймаута карточка вечно is-loading. */
       if (img.complete && img.naturalWidth > 0 && typeof img.decode === "function") {
-        await img.decode();
+        await Promise.race([
+          img.decode().catch(() => {}),
+          new Promise((resolve) => window.setTimeout(resolve, 1200)),
+        ]);
       }
     } catch {
       /* decode необязателен / повреждённый файл */
@@ -3117,23 +3222,31 @@ function wireNavCardImageReveal(wrap, img) {
     });
   };
 
-  const mustHaveImage = (img.dataset.btcaHasUrl ?? "").trim() === "1";
-  const deferredAttr = (img.getAttribute("data-btca-src") ?? img.dataset.btcaSrc ?? "").trim();
-  if (deferredAttr) {
+  /** Если file:// уже в кэше, load может не прийти после поздней установки src. */
+  const armReveal = () => {
     img.addEventListener("load", () => void showCard(), { once: true });
     img.addEventListener("error", () => void showCard(), { once: true });
+    if (img.complete && (img.naturalWidth > 0 || (img.getAttribute("src") || "").trim())) {
+      void showCard();
+    }
+  };
+
+  const mustHaveImage = (img.dataset.btcaHasUrl ?? "").trim() === "1";
+  const deferredAttr = (img.getAttribute("data-btca-src") ?? img.dataset.btcaSrc ?? "").trim();
+  const pendingLazy = (img.dataset.btcaPending ?? "").trim() === "1";
+  if (deferredAttr || pendingLazy) {
+    armReveal();
     return;
   }
 
-  img.addEventListener("load", () => void showCard(), { once: true });
-  img.addEventListener("error", () => void showCard(), { once: true });
+  armReveal();
 
   if (mustHaveImage) {
     if (img.complete && img.naturalWidth > 0) void showCard();
     return;
   }
 
-  void showCard();
+  if (!(img.getAttribute("src") || "").trim()) void showCard();
 }
 
 /**
@@ -3149,6 +3262,7 @@ async function mountNavExerciseCards(cards, cardsScroll) {
   cards.innerHTML = "";
 
   const allRels = all.map((it) => navCardAssetRelForValue(it.value));
+  /* Только уже распакованные; недостающие exercises — по видимым блокам (ensure). */
   const urlMap = await resolveSharedAssetUrls(allRels);
 
   /** @type {Map<string, HTMLImageElement>} */
@@ -3164,6 +3278,7 @@ async function mountNavExerciseCards(cards, cardsScroll) {
     preImg.decoding = "async";
     preImg.draggable = false;
     preImg.alt = "";
+    preImg.dataset.btcaRel = rel;
     if (url) {
       preImg.dataset.btcaHasUrl = "1";
       if (idx < NAV_EXERCISE_IMG_EAGER_COUNT) {
@@ -3172,6 +3287,10 @@ async function mountNavExerciseCards(cards, cardsScroll) {
       } else {
         preImg.dataset.btcaSrc = url;
       }
+    } else if (idx < NAV_EXERCISE_IMG_EAGER_COUNT) {
+      preImg.dataset.btcaPending = "1";
+    } else {
+      preImg.dataset.btcaPending = "1";
     }
 
     imgByValue.set(valueKey, preImg);
@@ -3192,43 +3311,112 @@ async function mountNavExerciseCards(cards, cardsScroll) {
     wireNavCardImageReveal(o.el, o.img);
   }
 
+  /**
+   * Подгрузить src для видимых img: готовый file:// или ленивый ensure из zip.
+   * Карточка остаётся в `is-loading`, пока картинка не придёт (понятно без лишнего текста).
+   * @param {HTMLImageElement[]} imgs
+   */
+  /**
+   * @param {HTMLImageElement} im
+   * @param {string} url
+   */
+  const assignNavCardImageSrc = (im, url) => {
+    im.dataset.btcaHasUrl = "1";
+    delete im.dataset.btcaPending;
+    delete im.dataset.btcaSrc;
+    if ((im.getAttribute("src") || "") === url && im.complete) {
+      im.dispatchEvent(new Event("load"));
+      return;
+    }
+    im.src = url;
+    if (im.complete && im.naturalWidth > 0) {
+      im.dispatchEvent(new Event("load"));
+    }
+  };
+
+  const materializeNavCardImages = async (imgs) => {
+    const list = imgs.filter((im) => im instanceof HTMLImageElement);
+    if (!list.length) return;
+
+    /** @type {string[]} */
+    const ensureRels = [];
+    for (const im of list) {
+      const ready = (im.dataset.btcaSrc || "").trim();
+      if (ready) {
+        assignNavCardImageSrc(im, ready);
+        continue;
+      }
+      if ((im.getAttribute("src") || "").trim()) {
+        delete im.dataset.btcaPending;
+        if (im.complete) im.dispatchEvent(new Event("load"));
+        continue;
+      }
+      const rel = (im.dataset.btcaRel || "").trim();
+      if (rel) ensureRels.push(rel);
+    }
+
+    if (ensureRels.length) {
+      const ensured = await ensureSharedAssetUrls(ensureRels);
+      for (const im of list) {
+        if ((im.getAttribute("src") || "").trim()) {
+          if (im.complete) im.dispatchEvent(new Event("load"));
+          continue;
+        }
+        const rel = (im.dataset.btcaRel || "").trim();
+        const url = rel ? ensured.get(rel) : null;
+        delete im.dataset.btcaPending;
+        if (url) {
+          assignNavCardImageSrc(im, url);
+        } else {
+          /* Нет файла — снять loading-состояние через error/reveal. */
+          im.dispatchEvent(new Event("error"));
+        }
+      }
+    }
+  };
+
   /** @type {IntersectionObserver|null} */
   let navLazyImageObserver = null;
 
   const scrollRoot = cardsScroll instanceof HTMLElement ? cardsScroll : null;
+
+  const eagerImgs = objects
+    .slice(0, NAV_EXERCISE_IMG_EAGER_COUNT)
+    .map((o) => o.img)
+    .filter((im) => im.dataset.btcaPending === "1" || im.dataset.btcaSrc);
+  await materializeNavCardImages(eagerImgs);
+
   if (scrollRoot) {
     navLazyImageObserver = new IntersectionObserver(
       (entries) => {
+        /** @type {HTMLImageElement[]} */
+        const batch = [];
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           const im = /** @type {HTMLImageElement} */ (entry.target);
-          const u = im.dataset.btcaSrc;
-          if (!u) {
-            navLazyImageObserver?.unobserve(im);
-            continue;
-          }
-          im.src = u;
-          delete im.dataset.btcaSrc;
           navLazyImageObserver?.unobserve(im);
+          if (im.dataset.btcaSrc || im.dataset.btcaPending === "1" || im.dataset.btcaRel) {
+            batch.push(im);
+          }
         }
+        if (batch.length) void materializeNavCardImages(batch);
       },
       { root: scrollRoot, rootMargin: "320px 0px", threshold: 0.01 },
     );
-    for (const el of cards.querySelectorAll("img[data-btca-src]")) {
-      navLazyImageObserver.observe(el);
-    }
-  } else {
-    for (const el of cards.querySelectorAll("img[data-btca-src]")) {
-      const im = /** @type {HTMLImageElement} */ (el);
-      const u = im.dataset.btcaSrc;
-      if (u) {
-        im.src = u;
-        delete im.dataset.btcaSrc;
+    for (const o of objects) {
+      if (o.img.dataset.btcaSrc || o.img.dataset.btcaPending === "1") {
+        navLazyImageObserver.observe(o.img);
       }
     }
+  } else {
+    const rest = objects
+      .slice(NAV_EXERCISE_IMG_EAGER_COUNT)
+      .map((o) => o.img)
+      .filter((im) => im.dataset.btcaPending === "1" || im.dataset.btcaSrc);
+    await materializeNavCardImages(rest);
   }
 
-  return { objects, all, navLazyImageObserver };
+  return { objects, all, navLazyImageObserver, materializeNavCardImages };
 }
 
 /**
@@ -3279,6 +3467,8 @@ function wireNavPane(ids = NAV_PANE_IDS_DEFAULT) {
   /** Отложенная подгрузка `src` для картинок ниже первого экрана списка листа «Упражнения». */
   /** @type {IntersectionObserver|null} */
   let navLazyImageObserver = null;
+  /** @type {(imgs: HTMLImageElement[]) => Promise<void>} */
+  let materializeNavCardImages = async () => {};
 
   /** @type {() => void} */
   let refreshNavPickButtons = () => { };
@@ -3365,20 +3555,25 @@ function wireNavPane(ids = NAV_PANE_IDS_DEFAULT) {
         String(o.it.value).toLowerCase().includes(q);
       o.el.classList.toggle("is-hidden", !(ok && okQuery));
     }
-    // Карточки с `is-hidden` имеют `display:none` — IntersectionObserver их не видит, `data-btca-src`
-    // не превращается в `src`. После снятия скрытия (например «Упражнение» = «Все») подгружаем явно.
+    // Карточки с `is-hidden` имеют `display:none` — Observer их не видит.
+    // После снятия скрытия подгружаем видимые (готовый URL или ленивый ensure).
+    /** @type {HTMLImageElement[]} */
+    const toMaterialize = [];
     for (const o of objects) {
       if (o.el.classList.contains("is-hidden")) continue;
       const im = o.img;
       const deferred = (im.dataset.btcaSrc ?? "").trim();
-      if (!deferred) continue;
-      im.src = deferred;
-      delete im.dataset.btcaSrc;
+      const pending = (im.dataset.btcaPending ?? "").trim() === "1";
+      if (!deferred && !pending) continue;
+      toMaterialize.push(im);
       try {
         navLazyImageObserver?.unobserve(im);
       } catch {
         /* ignore */
       }
+    }
+    if (toMaterialize.length) {
+      void materializeNavCardImages(toMaterialize);
     }
     syncNavCardImageClickable();
   };
@@ -3465,6 +3660,7 @@ function wireNavPane(ids = NAV_PANE_IDS_DEFAULT) {
 
     const mounted = await mountNavExerciseCards(cards, cardsScroll);
     navLazyImageObserver = mounted.navLazyImageObserver;
+    materializeNavCardImages = mounted.materializeNavCardImages;
 
     objects.length = 0;
     for (const o of mounted.objects) objects.push(o);
@@ -3697,6 +3893,7 @@ function wireNavPane(ids = NAV_PANE_IDS_DEFAULT) {
         navLazyImageObserver = null;
         const mounted2 = await mountNavExerciseCards(cards, cardsScroll);
         navLazyImageObserver = mounted2.navLazyImageObserver;
+        materializeNavCardImages = mounted2.materializeNavCardImages;
         objects.length = 0;
         for (const o of mounted2.objects) objects.push(o);
         navAllItems = mounted2.all;
@@ -6017,7 +6214,10 @@ function wirePolezPane() {
       settled = true;
       try {
         if (img.complete && img.naturalWidth > 0 && typeof img.decode === "function") {
-          await img.decode();
+          await Promise.race([
+            img.decode().catch(() => {}),
+            new Promise((resolve) => window.setTimeout(resolve, 1200)),
+          ]);
         }
       } catch {
         /* */
@@ -8983,6 +9183,7 @@ async function init() {
     lastTrainingLevelKey = "level2";
 
     wireNav();
+    wireExerciseAssetsReadyFromMain();
     await restoreZoomFactor();
     await restoreWindowWidthLabel();
     await wireBrandingLogo();

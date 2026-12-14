@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.215";
+  var VERSION = "10.1.216";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -354,7 +354,7 @@
     return "8. Тренировочные тесты";
   }
 
-  /** Путь к картинке упражнения в zip: chapterN/N-k.jpg */
+  /** Путь к картинке упражнения в zip: chapterN/N-k.jpg (k — внутри раздела). */
   function exerciseChapterForB5(b5) {
     if (typeof b5 === "string" && b5.indexOf("Тест") === 0) return 8;
     var n = numericB5(b5);
@@ -366,6 +366,19 @@
     if (n === 24) return 5;
     if (n >= 25 && n <= 30) return 6;
     if (n >= 31 && n <= 32) return 7;
+    return 0;
+  }
+
+  /** Локальный индекс картинки внутри chapter (не сквозной номер упражнения). */
+  function exerciseImageLocalIndex(n) {
+    var nn = Math.trunc(n);
+    if (nn >= 1 && nn <= 5) return nn;
+    if (nn >= 6 && nn <= 13) return nn - 5;
+    if (nn >= 14 && nn <= 22) return nn - 13;
+    if (nn === 23) return 1;
+    if (nn === 24) return 1;
+    if (nn >= 25 && nn <= 30) return nn - 24;
+    if (nn >= 31 && nn <= 32) return nn - 30;
     return 0;
   }
 
@@ -1150,9 +1163,10 @@
     if (typeof b5 === "number" && Number.isFinite(b5)) {
       var n = Math.trunc(b5);
       var chapter = exerciseChapterForB5(n);
-      if (!chapter) return null;
-      if (level === 1 && n >= 1 && n <= 14) return "chapter" + chapter + "/" + chapter + "-" + n + ".jpg";
-      if (level === 2 && n >= 1 && n <= 32) return "chapter" + chapter + "/" + chapter + "-" + n + ".jpg";
+      var local = exerciseImageLocalIndex(n);
+      if (!chapter || !local) return null;
+      if (level === 1 && n >= 1 && n <= 14) return "chapter" + chapter + "/" + chapter + "-" + local + ".jpg";
+      if (level === 2 && n >= 1 && n <= 32) return "chapter" + chapter + "/" + chapter + "-" + local + ".jpg";
     }
     return null;
   }
