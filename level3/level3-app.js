@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.214";
+  var VERSION = "10.1.215";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -4006,12 +4006,44 @@
     });
   }
 
+  /**
+   * Активное упражнение: gal.png + «Активно» (как Android/Win); иначе 🎯 «Выбрать».
+   * Без :disabled — Safari/Chromium мутят <img> внутри disabled-кнопки.
+   */
+  function setNavPickButtonConsumed(btn, consumed) {
+    if (!btn) return;
+    btn.classList.toggle("btca-l1-pick--consumed", consumed);
+    btn.disabled = false;
+    btn.setAttribute("aria-disabled", consumed ? "true" : "false");
+    btn.tabIndex = consumed ? -1 : 0;
+    var icon = btn.querySelector(".btca-l1-pick__icon");
+    var text = btn.querySelector(".btca-l1-pick__text");
+    if (!icon || !text) {
+      btn.textContent = "";
+      icon = document.createElement("span");
+      icon.className = "btca-l1-pick__icon";
+      icon.setAttribute("aria-hidden", "true");
+      text = document.createElement("span");
+      text.className = "btca-l1-pick__text";
+      btn.appendChild(icon);
+      btn.appendChild(text);
+    }
+    if (consumed) {
+      icon.innerHTML =
+        '<img class="btca-l1-pick__gal" src="' +
+        escapeHtml(brandingUrl(BRANDING_GAL)) +
+        '" alt="" draggable="false" decoding="async">';
+      text.textContent = "Активно";
+    } else {
+      icon.textContent = "🎯";
+      text.textContent = "Выбрать";
+    }
+  }
+
   function syncNavPickButtons(content) {
     content.querySelectorAll("[data-btca-nav-pick]").forEach(function (btn) {
       var value = btn.getAttribute("data-btca-nav-pick");
-      var consumed = state.ui.exerciseValue === value;
-      btn.classList.toggle("btca-l1-pick--consumed", consumed);
-      btn.disabled = consumed;
+      setNavPickButtonConsumed(btn, state.ui.exerciseValue === value);
     });
   }
 
@@ -4042,10 +4074,9 @@
     content.setAttribute("data-btca-nav-delegated", "1");
     content.addEventListener("click", function (event) {
       var pick = event.target.closest("[data-btca-nav-pick]");
-      if (pick && !pick.disabled) {
+      if (pick && pick.getAttribute("aria-disabled") !== "true" && !pick.classList.contains("btca-l1-pick--consumed")) {
         var pickValue = pick.getAttribute("data-btca-nav-pick");
-        pick.classList.add("btca-l1-pick--consumed");
-        pick.disabled = true;
+        setNavPickButtonConsumed(pick, true);
         if (state.pickTimer) window.clearTimeout(state.pickTimer);
         state.pickTimer = window.setTimeout(function () {
           var sec = sectionKeyForExerciseValue(pickValue);

@@ -3684,9 +3684,13 @@ body.btca-apple-comfort .btca-l1-ok-input {
   opacity: 1;
 }
 
-.btca-l1-pick--consumed {
+.btca-l1-pick--consumed,
+.btca-l1-pick[aria-disabled="true"] {
   border-color: rgba(17, 24, 39, 0.12);
   background: #e2ecee;
+  cursor: not-allowed;
+  opacity: 1;
+  -webkit-text-fill-color: #000000;
 }
 
 /* Активное: gal.png как Инфо в шапке (22), по вертикали по центру «Активно». */
@@ -3700,6 +3704,13 @@ body.btca-apple-comfort .btca-l1-ok-input {
 
 .btca-l1-pick--consumed .btca-l1-pick__text {
   color: #000000;
+  -webkit-text-fill-color: #000000;
+  opacity: 1;
+}
+
+.btca-l1-pick--consumed .btca-l1-pick__gal {
+  opacity: 1;
+  filter: none;
 }
 
 .btca-l1-card-image-btn {
