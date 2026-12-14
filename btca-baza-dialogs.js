@@ -6,8 +6,7 @@
   var TOAST_MSG_SUCCESS = "Успех!";
   var TOAST_MSG_EXPORT_ERROR = "Сбой экспорта. Повторите позже.";
   var TOAST_MSG_IMPORT_ERROR = "Ошибка импорта";
-  var TOAST_MSG_IMPORT_WRONG_VERSION =
-    "Нельзя импортировать базу другой версии. Нужен файл 10.1 с «101_» в имени.";
+  var TOAST_MSG_IMPORT_WRONG_VERSION = "Импорт БД другой версии НЕ ВОЗМОЖЕН.";
   var TOAST_MSG_SCREENSHOT_ERROR = "Не удалось сохранить скриншот.";
 
   var TEXT_SCREENSHOT_FIRST =

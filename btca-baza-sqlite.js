@@ -3,6 +3,9 @@
   var IDENTIFIER_RE = /^[A-Za-z0-9_-]+$/;
   var KV_KEY_L2 = "baza_file_identifier_user_l2_v1";
   var IDENTIFIER_KV_FALLBACK_L2 = ["baza_file_identifier_user_l2_v1", "baza_file_identifier_v1"];
+  /** Внутренняя метка версии приложения в app_kv экспорта (защита от переименования файла). */
+  var BACKUP_APP_VERSION_KV = "btca_backup_app_version";
+  var BACKUP_APP_VERSION_V101 = "10.1";
   var BACKUP_NAME_V101_RE = /^(.+)101_(\d{8})\.sqlite$/i;
   var BACKUP_NAME_COMPACT_L2_RE = /^(.+)([12])81_(\d{8})\.sqlite$/i;
   var SYSTEM_ID_RE = /^(.+)([12])8\.1$/i;
@@ -278,9 +281,32 @@
     return rows;
   }
 
+  function readBackupAppVersion(db) {
+    try {
+      var stmt = db.prepare("SELECT value FROM app_kv WHERE key = ? LIMIT 1");
+      stmt.bind([BACKUP_APP_VERSION_KV]);
+      var value = "";
+      if (stmt.step()) value = String(stmt.get()[0] || "").trim();
+      stmt.free();
+      return value;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  /** У3/10.1: внутри sqlite обязательна метка app_kv btca_backup_app_version=10.1. */
+  function validateBackupAppVersion(db, levelNum) {
+    if (levelNum !== 2) return { ok: true };
+    var ver = readBackupAppVersion(db);
+    if (ver !== BACKUP_APP_VERSION_V101) {
+      return { ok: false, error: "wrong_version" };
+    }
+    return { ok: true };
+  }
+
   /**
    * Проверка резервной копии перед импортом — логика как `importBazaDatabase.ts` на Android.
-   * 10.1: только имя `*101_*.sqlite`, SQLite, таблица `results`.
+   * 10.1: имя `*101_*.sqlite` + внутренняя метка версии в app_kv, SQLite, таблица `results`.
    */
   function validateBackupForImport(bytes, fileName, level) {
     var levelNum = level === 2 ? 2 : 1;
@@ -310,6 +336,9 @@
             check[0].values[0] &&
             Number(check[0].values[0][0]) > 0;
           if (!hasResults) return { ok: false, error: "bad_format" };
+
+          var versionCheck = validateBackupAppVersion(db, levelNum);
+          if (!versionCheck.ok) return versionCheck;
 
           var kvValue = readIdentifierFromBackupDb(db, levelNum);
           var importUserId = extractImportUserId(fileName, kvValue, levelNum);
@@ -360,6 +389,12 @@
           levelNum === 2 ? KV_KEY_L2 : "baza_file_identifier_v1",
           systemId,
         ]);
+        if (levelNum === 2) {
+          db.run("INSERT OR REPLACE INTO app_kv (key, value) VALUES (?, ?)", [
+            BACKUP_APP_VERSION_KV,
+            BACKUP_APP_VERSION_V101,
+          ]);
+        }
         try {
           db.run("VACUUM;");
         } catch (_) {
@@ -374,6 +409,8 @@
 
   global.BTCA_BAZA_SQLITE = {
     ensureSqlJs: ensureSqlJs,
+    BACKUP_APP_VERSION_KV: BACKUP_APP_VERSION_KV,
+    BACKUP_APP_VERSION_V101: BACKUP_APP_VERSION_V101,
     buildBazaBackupFileNameL2: buildBazaBackupFileNameL2,
     parseBazaBackupFileName: parseBazaBackupFileName,
     validateL2BackupFileName: validateL2BackupFileName,
