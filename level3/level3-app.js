@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.221";
+  var VERSION = "10.1.222";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -1565,15 +1565,16 @@
     if (row.clusterFirst === true) rowClass += " btca-l1-baza-table-row--cluster-first";
     if (row.clusterFirst === false) rowClass += " btca-l1-baza-table-row--cluster";
     if (row.multiBold) rowClass += " btca-l1-baza-table-row--multi-bold";
+    var boldOpen = row.multiBold ? '<span style="font-weight:600">' : "<span>";
     return '<div class="' + rowClass + '">' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--date"><span>' +
       escapeHtml(row.date ? formatIsoDateAsDdMmYyyy(row.date) : "") + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--ex"><span>' + escapeHtml(exLabel) + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--task"><span>' + (row.task == null ? "" : row.task) + "</span></div>" +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--task">' + boldOpen + (row.task == null ? "" : row.task) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--req"><span>' + escapeHtml(reqText) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--approach"><span>' + escapeHtml(approachText) + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--ok"><span>' + (row.ok == null ? "" : row.ok) + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--pct"><span>' + (row.pct == null ? "" : row.pct) + "</span></div></div>";
+      '<div class="btca-l1-baza-col btca-l1-baza-col--ok">' + boldOpen + (row.ok == null ? "" : row.ok) + "</span></div>" +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--pct">' + boldOpen + (row.pct == null ? "" : row.pct) + "</span></div></div>";
   }
 
   function renderBazaTableBodyHtml(rows) {

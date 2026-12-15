@@ -4566,17 +4566,24 @@ body.btca-level3-mode .btca-date-picker-day--selected {
   flex-shrink: 0;
   border-bottom: 1px solid rgba(17, 24, 39, 0.6);
   background: #a2c4c9;
+  /* совпадает с gutter скролла тела — иначе шапка шире строк */
+  scrollbar-gutter: stable;
 }
 
 .btca-l1-baza-table-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
 }
 
+/* Сетка фиксированных долей: шапка и тело всегда совпадают (Подход = %) */
 .btca-l1-baza-table-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.1fr 0.85fr 0.65fr 0.8fr 0.55fr 0.85fr 0.55fr;
+  width: 100%;
+  box-sizing: border-box;
   min-height: calc(30rem / 17);
   border-bottom: 1px solid rgba(17, 24, 39, 0.6);
 }
@@ -4585,6 +4592,8 @@ body.btca-level3-mode .btca-date-picker-day--selected {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 2px;
   border-right: 1px solid rgba(17, 24, 39, 0.6);
   color: #111827;
@@ -4593,32 +4602,12 @@ body.btca-level3-mode .btca-date-picker-day--selected {
   text-align: center;
 }
 
-.btca-l1-baza-col--date {
-  flex: 1.1;
-}
-
-.btca-l1-baza-col--ex {
-  flex: 0.95;
-}
-
-.btca-l1-baza-col--task {
-  flex: 0.65;
-}
-
-.btca-l1-baza-col--req {
-  flex: 1;
-}
-
-.btca-l1-baza-col--ok {
-  flex: 1;
-}
-
 .btca-l1-baza-col--pct {
-  flex: 0.55;
   border-right: 0;
 }
 
 .btca-l1-baza-table-row--section {
+  display: flex;
   background: rgba(17, 24, 39, 0.08);
 }
 
@@ -4627,6 +4616,16 @@ body.btca-level3-mode .btca-date-picker-day--selected {
   border-right: 0;
   font-weight: 600;
   padding: 6px 8px;
+}
+
+/* 2+ подходов: Задачи / Успех / % — как «--- ТЕКУЩИЕ ---» (600) */
+.btca-l1-baza-table-row--multi-bold .btca-l1-baza-col--task,
+.btca-l1-baza-table-row--multi-bold .btca-l1-baza-col--ok,
+.btca-l1-baza-table-row--multi-bold .btca-l1-baza-col--pct,
+.btca-l1-baza-table-row--multi-bold .btca-l1-baza-col--task span,
+.btca-l1-baza-table-row--multi-bold .btca-l1-baza-col--ok span,
+.btca-l1-baza-table-row--multi-bold .btca-l1-baza-col--pct span {
+  font-weight: 600;
 }
 
 .btca-l1-about-body {
