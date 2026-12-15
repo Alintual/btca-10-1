@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.220";
+  var VERSION = "10.1.221";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -1462,14 +1462,21 @@
   function loadBazaTableDisplayItems(baza, fullDb) {
     var showAllMode = fullDb || !!baza.showAll;
     var queryEx = showAllMode ? "all" : bazaExerciseForQuery(baza.exercise);
-    var task = showAllMode ? "all" : (baza.task === "all" ? "all" : baza.task);
+    /** Как Android/Win: фильтр Задачи только при конкретном упражнении. */
+    var taskForTable =
+      showAllMode ||
+      baza.exercise === "all" ||
+      baza.exercise === "__foreign_data__" ||
+      queryEx === "all"
+        ? "all"
+        : (baza.task === "all" ? "all" : baza.task);
     var query = showAllMode
       ? { from: "", to: "", exercise: "all", task: "all" }
       : {
         from: baza.periodFrom,
         to: baza.periodTo,
         exercise: queryEx,
-        task: task,
+        task: taskForTable,
       };
     var items = [];
     var chain = Promise.resolve();
@@ -1479,7 +1486,13 @@
       chain = chain.then(function () {
         return DB.bazaQueryForSource("own", query).then(function (ownRes) {
           var ownRows = BAZA
-            ? BAZA.expandBazaRows(ownRes.rows || [], queryEx, exerciseRulesL1, b5FromSelectValue)
+            ? BAZA.expandBazaRows(
+              ownRes.rows || [],
+              queryEx,
+              exerciseRulesL1,
+              b5FromSelectValue,
+              taskForTable
+            )
             : (ownRes.rows || []);
           ownRows.forEach(function (row, i) {
             items.push({ kind: "row", key: "own-" + i, row: row });
@@ -1497,7 +1510,13 @@
         });
         return DB.bazaQueryForSource("foreign", query).then(function (forRes) {
           var forRows = BAZA
-            ? BAZA.expandBazaRows(forRes.rows || [], queryEx, exerciseRulesL1, b5FromSelectValue)
+            ? BAZA.expandBazaRows(
+              forRes.rows || [],
+              queryEx,
+              exerciseRulesL1,
+              b5FromSelectValue,
+              taskForTable
+            )
             : (forRes.rows || []);
           forRows.forEach(function (row, i) {
             items.push({ kind: "row", key: "for-" + i, row: row });
@@ -1553,8 +1572,8 @@
       '<div class="btca-l1-baza-col btca-l1-baza-col--task"><span>' + (row.task == null ? "" : row.task) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--req"><span>' + escapeHtml(reqText) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--approach"><span>' + escapeHtml(approachText) + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--ok"><span>' + (row.ok == null ? "—" : row.ok) + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--pct"><span>' + (row.pct == null ? "—" : row.pct) + "</span></div></div>";
+      '<div class="btca-l1-baza-col btca-l1-baza-col--ok"><span>' + (row.ok == null ? "" : row.ok) + "</span></div>" +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--pct"><span>' + (row.pct == null ? "" : row.pct) + "</span></div></div>";
   }
 
   function renderBazaTableBodyHtml(rows) {

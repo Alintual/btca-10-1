@@ -3607,13 +3607,13 @@ body.is-training-level-1-accent .baza-down-btn:focus-visible {
   overflow: hidden;
 }
 
-/* «База»: окно таблицы должно скроллиться (перебиваем overflow: hidden у .sheet-table-wrap) */
+/* «База»: окно таблицы (перебиваем overflow: hidden у .sheet-table-wrap) */
 .baza-period-results-wrap.sheet-table-wrap {
   overflow-y: visible;
   overflow-x: visible;
   scrollbar-width: none;
   border: none;
-  background: #a2c4c9;
+  background: #c4d9dc;
 }
 
 .baza-period-results-wrap.sheet-table-wrap::-webkit-scrollbar {
@@ -3884,6 +3884,26 @@ body.is-training-level-1-accent .baza-down-btn:focus-visible {
   padding: 6px 8px;
 }
 
+/*
+ * «База»: внешняя 1px-рамка таблицы — это border ячеек
+ * (.sheet-table th/td { border: 1px solid rgba(17,24,39,.60) }).
+ * Прямоугольный контур торчит из‑за скруглённых нижних углов серого окна —
+ * убираем только внешний периметр; внутреннюю сетку оставляем.
+ */
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table thead th:first-child,
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody td:first-child {
+  border-left: none;
+}
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table thead th:last-child,
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody td:last-child {
+  border-right: none;
+}
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
 /* «База»: нижние углы последней строки (как у .baza-period-results-wrap: 16px) */
 .l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody tr:last-child td:first-child {
   border-bottom-left-radius: 16px;
@@ -3966,13 +3986,18 @@ body.is-training-level-1-accent .baza-down-btn:focus-visible {
   pointer-events: none;
 }
 
-/* Убрать вертикальную линию между ячейками 2.1 (Дата) и 2.2 (Упражнение) */
+/* Вертикаль между ячейками 2.1 (Дата) и 2.2 (Упражнение) — в цвет фона ячеек (.left-area) */
+.sheet-table tr.row-ex-controls td.cell-ex-pair-left,
+.sheet-table tr.row-ex-controls td.cell-ex-pair-right {
+  background: #c4d9dc !important;
+}
+
 .sheet-table tr.row-ex-controls td.cell-ex-pair-left {
-  border-right-color: transparent !important;
+  border-right-color: #c4d9dc !important;
 }
 
 .sheet-table tr.row-ex-controls td.cell-ex-pair-right {
-  border-left-color: transparent !important;
+  border-left-color: #c4d9dc !important;
 }
 
 .baza-wrap {

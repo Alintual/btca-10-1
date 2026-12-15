@@ -4071,13 +4071,13 @@ function wireBazaPane() {
     if (periodFromFace instanceof HTMLElement) {
       periodFromFace.textContent = on ? "---" : periodFromFace.textContent;
       periodFromFace.toggleAttribute("disabled", on);
+      periodFromFace.style.pointerEvents = "";
     }
     if (periodToFace instanceof HTMLElement) {
       periodToFace.textContent = on ? "---" : periodToFace.textContent;
       periodToFace.toggleAttribute("disabled", on);
+      periodToFace.style.pointerEvents = "";
     }
-    if (periodFromFace instanceof HTMLElement) periodFromFace.style.pointerEvents = on ? "none" : "";
-    if (periodToFace instanceof HTMLElement) periodToFace.style.pointerEvents = on ? "none" : "";
     if (periodFrom instanceof HTMLInputElement) periodFrom.disabled = on;
     if (periodTo instanceof HTMLInputElement) periodTo.disabled = on;
   };
@@ -4086,7 +4086,8 @@ function wireBazaPane() {
     if (!exerciseBtn) return;
     exerciseBtn.textContent = on ? "---" : exerciseBtn.textContent;
     exerciseBtn.toggleAttribute("disabled", on);
-    exerciseBtn.style.pointerEvents = on ? "none" : "";
+    // Не ставим pointer-events:none — иначе курсор not-allowed не виден.
+    exerciseBtn.style.pointerEvents = "";
     try {
       /** @type {any} */ (globalThis).btcaSyncBazaDeleteByPeriodMenuItem?.();
     } catch {
@@ -4103,7 +4104,7 @@ function wireBazaPane() {
     if (!taskBtn) return;
     taskBtn.textContent = on ? "---" : taskBtn.textContent;
     taskBtn.toggleAttribute("disabled", on);
-    taskBtn.style.pointerEvents = on ? "none" : "";
+    taskBtn.style.pointerEvents = "";
     try {
       /** @type {any} */ (globalThis).btcaSyncBazaDeleteByPeriodMenuItem?.();
     } catch {
@@ -4125,7 +4126,7 @@ function wireBazaPane() {
       activeTaskKey = "all";
       taskBtn.textContent = "Все";
       taskBtn.toggleAttribute("disabled", true);
-      taskBtn.style.pointerEvents = "none";
+      taskBtn.style.pointerEvents = "";
     } else {
       taskBtn.toggleAttribute("disabled", false);
       taskBtn.style.pointerEvents = "";
@@ -4842,7 +4843,12 @@ function wireBazaPane() {
     return expanded;
   };
 
-  const expandOneExerciseFromRaw = (rawRows, exerciseKey) => {
+  /**
+   * @param {any[]} rawRows
+   * @param {string} exerciseKey
+   * @param {number|null} [taskOnly] — если задан (1..12), в таблицу только эта задача
+   */
+  const expandOneExerciseFromRaw = (rawRows, exerciseKey, taskOnly = null) => {
     const rules = exerciseRules(b5FromSelectValue(exerciseKey));
     const allowedTasksNum = (rules?.requiredByTask ?? [])
       .map((req, idx) => ({ req, key: idx + 1 }))
@@ -4850,12 +4856,20 @@ function wireBazaPane() {
       .map((x) => Number(x.key))
       .filter((n) => Number.isInteger(n) && n >= 1 && n <= 12);
 
+    const only =
+      taskOnly != null && Number.isInteger(taskOnly) && taskOnly >= 1 && taskOnly <= 12
+        ? taskOnly
+        : null;
+    const tasksToShow =
+      only != null ? (allowedTasksNum.includes(only) ? [only] : []) : allowedTasksNum;
+
     /** @type {Map<string, Map<number, any>>} */
     const byDate = new Map();
     for (const r of rawRows) {
       const d = String(r?.date ?? "");
       const t = Number(r?.task ?? 0);
       if (!d || !Number.isFinite(t)) continue;
+      if (only != null && t !== only) continue;
       let m = byDate.get(d);
       if (!m) {
         m = new Map();
@@ -4870,7 +4884,7 @@ function wireBazaPane() {
     for (const d of dates) {
       const m = byDate.get(d) ?? new Map();
       let first = true;
-      for (const t of allowedTasksNum) {
+      for (const t of tasksToShow) {
         const r = m.get(t);
         const reqFromRule = rules?.requiredByTask?.[t - 1] ?? null;
         const attempts = Array.isArray(r?.attempts) ? r.attempts : [];
@@ -4955,13 +4969,27 @@ function wireBazaPane() {
       includeForeign = q.source === "foreign";
     }
 
+    /** Фильтр таблицы по полю «Задача» (при «Упражнение = Все» задача всегда «Все»). */
+    const taskFilterNum = (() => {
+      if (isOwnAll || isForeignAll || showAllMode) return null;
+      if (activeTaskKey === "all") return null;
+      const n = Number(activeTaskKey);
+      return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
+    })();
+    const taskForQuery = taskFilterNum != null ? String(taskFilterNum) : "all";
+
     /** @type {{ title: string, rows: any[] }[]} */
     const sections = [];
 
     if (includeOwn) {
       let ownRes = null;
       try {
-        ownRes = await window.bisa.dbBazaQuery(getDbLevelKey(), { from, to, exercise: exForQuery, task: "all" });
+        ownRes = await window.bisa.dbBazaQuery(getDbLevelKey(), {
+          from,
+          to,
+          exercise: exForQuery,
+          task: taskForQuery,
+        });
       } catch {
         ownRes = null;
       }
@@ -4969,7 +4997,7 @@ function wireBazaPane() {
       const ownExpanded =
         isOwnAll || showAllMode
           ? expandAllExercisesFromRaw(ownRaw)
-          : expandOneExerciseFromRaw(ownRaw, effectiveExercise);
+          : expandOneExerciseFromRaw(ownRaw, effectiveExercise, taskFilterNum);
       sections.push({ title: "--- ТЕКУЩИЕ ---", rows: ownExpanded });
     }
 
@@ -4987,7 +5015,7 @@ function wireBazaPane() {
             from,
             to,
             exercise: exForQuery,
-            task: "all",
+            task: taskForQuery,
             source: "foreign",
           });
         } catch {
@@ -4997,7 +5025,7 @@ function wireBazaPane() {
         const forExpanded =
           isForeignAll || showAllMode
             ? expandAllExercisesFromRaw(forRaw)
-            : expandOneExerciseFromRaw(forRaw, effectiveExercise);
+            : expandOneExerciseFromRaw(forRaw, effectiveExercise, taskFilterNum);
         sections.push({ title: buildBazaImportSectionTitle(), rows: forExpanded });
       }
     }
@@ -8770,9 +8798,16 @@ async function wireBazaScrollBtns() {
 
   const scrollState = (sc) => {
     if (!(sc instanceof HTMLElement)) return { up: false, down: false };
-    const max = sc.scrollHeight - sc.clientHeight;
-    const canDown = max > 1 && sc.scrollTop < max - 1;
-    const canUp = max > 1 && sc.scrollTop > 1;
+    const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    if (max <= 1) return { up: false, down: false };
+    // Полоска .baza-scroll-bottom-spacer под таблицей не должна держать «Вниз»
+    // после того, как низ окна таблицы уже в кадре.
+    const spacer = sc.querySelector(".baza-scroll-bottom-spacer");
+    const spacerH = spacer instanceof HTMLElement ? Math.max(0, spacer.offsetHeight) : 0;
+    const eps = 3;
+    const bottomSlop = Math.max(eps, spacerH) + eps;
+    const canDown = sc.scrollTop < max - bottomSlop;
+    const canUp = sc.scrollTop > eps;
     return { up: canUp, down: canDown };
   };
 
