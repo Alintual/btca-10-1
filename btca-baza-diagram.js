@@ -68,14 +68,22 @@
     var byDateTask = new Map();
     var curDate = "";
     expanded.forEach(function (r) {
+      if (r && r.isAttempt) return;
       var dRaw = String(r.date || "");
       if (dRaw) curDate = dRaw;
       if (!curDate) return;
       var t = Number(r.task);
       if (!Number.isFinite(t)) return;
       if (!byDateTask.has(curDate)) byDateTask.set(curDate, new Map());
+      var attempts = r && Array.isArray(r.attempts) ? r.attempts : [];
+      if (attempts.length >= 1) {
+        byDateTask.get(curDate).set(t, attempts.map(function (a) {
+          return a && a.pct != null ? Number(a.pct) : NaN;
+        }).filter(function (n) { return Number.isFinite(n); }));
+        return;
+      }
       var p = r.pct;
-      byDateTask.get(curDate).set(t, p == null ? null : Number(p));
+      byDateTask.get(curDate).set(t, p == null ? [] : [Number(p)].filter(function (n) { return Number.isFinite(n); }));
     });
 
     var dates = Array.from(byDateTask.keys()).sort();
@@ -139,9 +147,12 @@
     chartTaskNums.forEach(function (task) {
       var points = [];
       for (var di = 0; di < dates.length; di += 1) {
-        var raw = byDateTask.get(dates[di]).get(task);
-        if (raw == null || !Number.isFinite(raw)) continue;
-        points.push({ x: xPx(di), y: yPx(raw) });
+        var vals = byDateTask.get(dates[di]).get(task) || [];
+        for (var vi = 0; vi < vals.length; vi += 1) {
+          var raw = vals[vi];
+          if (raw == null || !Number.isFinite(raw)) continue;
+          points.push({ x: xPx(di), y: yPx(raw) });
+        }
       }
       series.push({ task: task, color: bazaTaskColor(task), points: points });
     });

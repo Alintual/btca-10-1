@@ -13,7 +13,7 @@
   var SCHEMA_SQL =
     "CREATE TABLE results (" +
     "date TEXT NOT NULL, exercise TEXT NOT NULL, task INTEGER NOT NULL, " +
-    "req INTEGER, ok INTEGER, pct INTEGER, sets INTEGER, " +
+    "req INTEGER, ok INTEGER, pct INTEGER, sets INTEGER, attempts TEXT, " +
     "PRIMARY KEY (date, exercise, task));" +
     "CREATE TABLE app_kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);";
 
@@ -264,7 +264,7 @@
 
   function readResultsRows(db) {
     var rows = [];
-    var stmt = db.prepare("SELECT date, exercise, task, req, ok, pct, sets FROM results");
+    var stmt = db.prepare("SELECT date, exercise, task, req, ok, pct, sets, attempts FROM results");
     while (stmt.step()) {
       var cells = stmt.get();
       rows.push({
@@ -275,6 +275,12 @@
         ok: cells[4] == null ? null : Number(cells[4]),
         pct: cells[5] == null ? null : Number(cells[5]),
         sets: cells[6] == null ? null : Number(cells[6]),
+        attempts: cells[7] == null || cells[7] === "" ? [] : (function () {
+          try {
+            var parsed = typeof cells[7] === "string" ? JSON.parse(cells[7]) : cells[7];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (_) { return []; }
+        })(),
       });
     }
     stmt.free();
@@ -372,7 +378,7 @@
       try {
         db.run(SCHEMA_SQL);
         var insertSql =
-          "INSERT INTO results(date, exercise, task, req, ok, pct, sets) VALUES (?, ?, ?, ?, ?, ?, ?)";
+          "INSERT INTO results(date, exercise, task, req, ok, pct, sets, attempts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         (rows || []).forEach(function (row) {
           if (!row || !row.date || !row.exercise || row.task == null) return;
           db.run(insertSql, [
@@ -383,6 +389,9 @@
             row.ok == null ? null : Number(row.ok),
             row.pct == null ? null : Number(row.pct),
             row.sets == null ? null : Number(row.sets),
+            row.attempts == null || row.attempts === ""
+              ? null
+              : (typeof row.attempts === "string" ? row.attempts : JSON.stringify(row.attempts || [])),
           ]);
         });
         db.run("INSERT OR REPLACE INTO app_kv (key, value) VALUES (?, ?)", [

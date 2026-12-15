@@ -3952,7 +3952,7 @@ function syncBazaChartPanelLayout() {
 
 /**
  * «База»: граница Успех/% на уровне правого края окна графика (`.baza-diagram-plot`).
- * Ширину % увеличиваем за счёт Успех; Дата/Упр/Задачи/Требуется не трогаем (68%).
+ * Ширину % увеличиваем за счёт Успех; Дата/Упр/Задачи/Требуется/Подход фиксированы (70%).
  */
 function syncBazaOkPctColumnsToDiagram() {
   const pane = document.querySelector('.l2-pane[data-l2-pane="baza"]');
@@ -3960,12 +3960,12 @@ function syncBazaOkPctColumnsToDiagram() {
   const plot = document.querySelector(".baza-diagram-plot");
   if (!(pane instanceof HTMLElement) || !(table instanceof HTMLElement)) return;
 
-  const FIXED_BEFORE_OK = 0.15 + 0.2 + 0.1 + 0.23;
+  const FIXED_BEFORE_OK = 0.15 + 0.18 + 0.1 + 0.17 + 0.1;
   const rem = 1 - FIXED_BEFORE_OK;
   const MIN_OK = 0.08;
   const MIN_PCT = 0.09;
 
-  let okFrac = 0.18;
+  let okFrac = 0.16;
   let pctFrac = rem - okFrac;
 
   if (plot instanceof HTMLElement) {
@@ -4479,9 +4479,10 @@ function wireBazaPane() {
     if (!(diagramPanel instanceof HTMLElement) || diagramPanel.style.display === "none") return;
 
     let curDate = "";
-    /** @type {Map<string, Map<number, number|null>>} */
+    /** @type {Map<string, Map<number, number[]>>} */
     const byDateTask = new Map();
     for (const r of expanded) {
+      if (r?.isAttempt) continue;
       const dRaw = String(r?.date ?? "");
       if (dRaw) curDate = dRaw;
       if (!curDate) continue;
@@ -4492,8 +4493,21 @@ function wireBazaPane() {
         m = new Map();
         byDateTask.set(curDate, m);
       }
+      const attempts = Array.isArray(r?.attempts) ? r.attempts : [];
+      if (attempts.length >= 1) {
+        m.set(
+          t,
+          attempts
+            .map((a) => (a?.pct == null || a?.pct === "" ? NaN : Number(a.pct)))
+            .filter((n) => Number.isFinite(n)),
+        );
+        continue;
+      }
       const p = r?.pct;
-      m.set(t, p == null || p === "" ? null : Number(p));
+      m.set(
+        t,
+        p == null || p === "" ? [] : [Number(p)].filter((n) => Number.isFinite(n)),
+      );
     }
     /** @type {string[]} */
     const dates = [...byDateTask.keys()].sort((a, b) => a.localeCompare(b));
@@ -4618,9 +4632,11 @@ function wireBazaPane() {
       const pts = [];
       for (let i = 0; i < dates.length; i += 1) {
         const dIso = dates[i];
-        const raw = byDateTask.get(dIso)?.get(task);
-        if (raw == null || !Number.isFinite(raw)) continue;
-        pts.push({ i, x: xPx(i), y: yPx(clampPct(raw)) });
+        const vals = byDateTask.get(dIso)?.get(task) ?? [];
+        for (const raw of vals) {
+          if (raw == null || !Number.isFinite(raw)) continue;
+          pts.push({ i, x: xPx(i), y: yPx(clampPct(raw)) });
+        }
       }
 
       if (pts.length >= 2) {
@@ -4709,26 +4725,41 @@ function wireBazaPane() {
     tbody.innerHTML = "";
   };
 
-  /**
-   * Колонка «Требуется»: без результата — только N с «Формы»;
-   * с результатом — «N x k», k = число подходов с ненулевым «Успехом» (sets в БД).
-   * @param {string} exerciseKey
-   * @param {number} task
-   * @param {number|null} okMerged
-   * @param {number|null} setsCount
-   */
-  const formatBazaReqCell = (exerciseKey, task, okMerged, setsCount) => {
+  /** Колонка «Требуется»: только базовое N с «Формы» (без числа подходов). */
+  const formatBazaReqCell = (exerciseKey, task, _okMerged, _setsCount) => {
     const ex = String(exerciseKey ?? "").trim();
     const t = Number(task ?? 0);
     if (!ex || !Number.isFinite(t) || t < 1 || t > 12) return "";
     const rules = exerciseRules(b5FromSelectValue(ex));
     const baseN = rules?.requiredByTask?.[t - 1] ?? null;
     if (baseN == null) return "";
-    if (okMerged == null) {
-      return String(baseN);
+    return String(baseN);
+  };
+
+  /** Число подходов для суммарной строки. */
+  const countBazaApproaches = (r) => {
+    const attempts = Array.isArray(r?.attempts) ? r.attempts : [];
+    if (attempts.length > 0) return attempts.length;
+    const sets = r?.sets == null ? null : Number(r.sets);
+    if (sets != null && Number.isFinite(sets) && sets > 0) return sets;
+    const ok = r?.ok == null ? null : Number(r.ok);
+    if (ok != null && Number.isFinite(ok) && ok > 0) return 1;
+    return 0;
+  };
+
+  /**
+   * Колонка «Подход»: номер на строке подхода; на сумме — «1» / «-».
+   * @param {any} r
+   */
+  const formatBazaApproachCell = (r) => {
+    if (r?.isAttempt) {
+      const n = r?.approachNo == null ? null : Number(r.approachNo);
+      return n != null && Number.isFinite(n) && n > 0 ? String(n) : "";
     }
-    const k = setsCount != null && setsCount > 0 ? setsCount : 1;
-    return `${baseN} x ${k}`;
+    const count = countBazaApproaches(r);
+    if (count <= 0) return "";
+    if (count === 1) return "1";
+    return "-";
   };
 
   /** Развернуть строки БД для всех упражнений (режим «Все» / вся база). */
@@ -4772,6 +4803,7 @@ function wireBazaPane() {
         for (const t of allowedTaskKeysLocal) {
           const r = byTask.get(t);
           const reqFromRule = rules?.requiredByTask?.[t - 1] ?? null;
+          const attempts = Array.isArray(r?.attempts) ? r.attempts : [];
           expanded.push({
             date: first ? d : "",
             exercise: first ? ex : "",
@@ -4780,7 +4812,29 @@ function wireBazaPane() {
             ok: r?.ok ?? null,
             pct: r?.pct ?? null,
             sets: r?.sets ?? null,
+            attempts,
+            isAttempt: false,
+            approachNo: null,
+            multiBold: countBazaApproaches({ ok: r?.ok, sets: r?.sets, attempts }) >= 2,
           });
+          if (attempts.length > 1) {
+            for (let ai = 0; ai < attempts.length; ai += 1) {
+              const a = attempts[ai];
+              expanded.push({
+                date: "",
+                exercise: "",
+                task: null,
+                req: null,
+                ok: a?.ok ?? null,
+                pct: a?.pct ?? null,
+                sets: null,
+                attempts: [],
+                isAttempt: true,
+                approachNo: ai + 1,
+                multiBold: false,
+              });
+            }
+          }
           first = false;
         }
       }
@@ -4819,6 +4873,7 @@ function wireBazaPane() {
       for (const t of allowedTasksNum) {
         const r = m.get(t);
         const reqFromRule = rules?.requiredByTask?.[t - 1] ?? null;
+        const attempts = Array.isArray(r?.attempts) ? r.attempts : [];
         expanded.push({
           date: first ? d : "",
           exercise: first ? exerciseKey : "",
@@ -4827,7 +4882,29 @@ function wireBazaPane() {
           ok: r?.ok ?? null,
           pct: r?.pct ?? null,
           sets: r?.sets ?? null,
+          attempts,
+          isAttempt: false,
+          approachNo: null,
+          multiBold: countBazaApproaches({ ok: r?.ok, sets: r?.sets, attempts }) >= 2,
         });
+        if (attempts.length > 1) {
+          for (let ai = 0; ai < attempts.length; ai += 1) {
+            const a = attempts[ai];
+            expanded.push({
+              date: "",
+              exercise: "",
+              task: null,
+              req: null,
+              ok: a?.ok ?? null,
+              pct: a?.pct ?? null,
+              sets: null,
+              attempts: [],
+              isAttempt: true,
+              approachNo: ai + 1,
+              multiBold: false,
+            });
+          }
+        }
         first = false;
       }
     }
@@ -4929,7 +5006,7 @@ function wireBazaPane() {
   };
 
   const renderSectionHeaderRow = (title) =>
-    `<tr class="baza-table-section"><td colspan="6" class="baza-table-section__title">${escapeHtml(String(title ?? ""))}</td></tr>`;
+    `<tr class="baza-table-section"><td colspan="7" class="baza-table-section__title">${escapeHtml(String(title ?? ""))}</td></tr>`;
 
   /** @param {{ title?: string, rows: any[] }[]} sections */
   const renderRowsWithSections = (sections) => {
@@ -4945,6 +5022,7 @@ function wireBazaPane() {
           `<td class="w-ex"></td>` +
           `<td class="w-task"></td>` +
           `<td class="w-req"></td>` +
+          `<td class="w-approach"></td>` +
           `<td class="w-ok"></td>` +
           `<td class="w-pct"></td>` +
           `</tr>`,
@@ -4959,6 +5037,22 @@ function wireBazaPane() {
       if (sec.title) out.push(renderSectionHeaderRow(sec.title));
       const list = Array.isArray(sec.rows) ? sec.rows : [];
       for (const r of list) {
+        if (r?.isAttempt) {
+          const ok = r?.ok == null ? "" : String(r.ok);
+          const pct = r?.pct == null ? "" : String(r.pct);
+          out.push(
+            `<tr class="baza-attempt-row">` +
+            `<td class="w-date"></td>` +
+            `<td class="w-ex"></td>` +
+            `<td class="w-task"></td>` +
+            `<td class="w-req"></td>` +
+            `<td class="w-approach">${escapeHtml(formatBazaApproachCell(r))}</td>` +
+            `<td class="w-ok">${escapeHtml(ok)}</td>` +
+            `<td class="w-pct">${escapeHtml(pct)}</td>` +
+            `</tr>`,
+          );
+          continue;
+        }
         const dIso = String(r?.date ?? "");
         const d = dIso ? formatIsoDateAsDdMmYyyy(dIso) ?? dIso : "";
         const exRaw = String(r?.exercise ?? "");
@@ -4969,12 +5063,17 @@ function wireBazaPane() {
         const ok = r?.ok == null ? "" : String(r.ok);
         const pct = r?.pct == null ? "" : String(r.pct);
         const isClusterFirst = Boolean(d.trim()) || Boolean(ex.trim());
+        const rowClasses = [];
+        if (isClusterFirst) rowClasses.push("baza-cluster-first");
+        if (r?.multiBold) rowClasses.push("baza-multi-summary");
+        const trClass = rowClasses.length ? ` class="${rowClasses.join(" ")}"` : "";
         out.push(
-          `<tr${isClusterFirst ? ' class="baza-cluster-first"' : ""}>` +
+          `<tr${trClass}>` +
           `<td class="w-date">${escapeHtml(d)}</td>` +
           `<td class="w-ex">${escapeHtml(ex)}</td>` +
           `<td class="w-task">${escapeHtml(task)}</td>` +
           `<td class="w-req">${escapeHtml(req)}</td>` +
+          `<td class="w-approach">${escapeHtml(formatBazaApproachCell(r))}</td>` +
           `<td class="w-ok">${escapeHtml(ok)}</td>` +
           `<td class="w-pct">${escapeHtml(pct)}</td>` +
           `</tr>`,
@@ -5037,6 +5136,7 @@ function wireBazaPane() {
           `<td class="w-ex"></td>` +
           `<td class="w-task"></td>` +
           `<td class="w-req"></td>` +
+          `<td class="w-approach"></td>` +
           `<td class="w-ok"></td>` +
           `<td class="w-pct"></td>` +
           `</tr>`,
@@ -5048,6 +5148,22 @@ function wireBazaPane() {
 
     let clusterExercise = "";
     for (const r of list) {
+      if (r?.isAttempt) {
+        const ok = r?.ok == null ? "" : String(r.ok);
+        const pct = r?.pct == null ? "" : String(r.pct);
+        out.push(
+          `<tr class="baza-attempt-row">` +
+          `<td class="w-date"></td>` +
+          `<td class="w-ex"></td>` +
+          `<td class="w-task"></td>` +
+          `<td class="w-req"></td>` +
+          `<td class="w-approach">${escapeHtml(formatBazaApproachCell(r))}</td>` +
+          `<td class="w-ok">${escapeHtml(ok)}</td>` +
+          `<td class="w-pct">${escapeHtml(pct)}</td>` +
+          `</tr>`,
+        );
+        continue;
+      }
       const dIso = String(r?.date ?? "");
       const d = dIso ? formatIsoDateAsDdMmYyyy(dIso) ?? dIso : "";
       const exRaw = String(r?.exercise ?? "");
@@ -5058,12 +5174,17 @@ function wireBazaPane() {
       const ok = r?.ok == null ? "" : String(r.ok);
       const pct = r?.pct == null ? "" : String(r.pct);
       const isClusterFirst = Boolean(d.trim()) || Boolean(ex.trim());
+      const rowClasses = [];
+      if (isClusterFirst) rowClasses.push("baza-cluster-first");
+      if (r?.multiBold) rowClasses.push("baza-multi-summary");
+      const trClass = rowClasses.length ? ` class="${rowClasses.join(" ")}"` : "";
       out.push(
-        `<tr${isClusterFirst ? ' class="baza-cluster-first"' : ""}>` +
+        `<tr${trClass}>` +
         `<td class="w-date">${escapeHtml(d)}</td>` +
         `<td class="w-ex">${escapeHtml(ex)}</td>` +
         `<td class="w-task">${escapeHtml(task)}</td>` +
         `<td class="w-req">${escapeHtml(req)}</td>` +
+        `<td class="w-approach">${escapeHtml(formatBazaApproachCell(r))}</td>` +
         `<td class="w-ok">${escapeHtml(ok)}</td>` +
         `<td class="w-pct">${escapeHtml(pct)}</td>` +
         `</tr>`,
@@ -5316,6 +5437,7 @@ function wireBazaPane() {
       for (const t of allowedTasksNum) {
         const r = m.get(t);
         const reqFromRule = rules?.requiredByTask?.[t - 1] ?? null;
+        const attempts = Array.isArray(r?.attempts) ? r.attempts : [];
         expanded.push({
           date: first ? d : "",
           exercise: first ? effectiveExercise : "",
@@ -5324,7 +5446,29 @@ function wireBazaPane() {
           ok: r?.ok ?? null,
           pct: r?.pct ?? null,
           sets: r?.sets ?? null,
+          attempts,
+          isAttempt: false,
+          approachNo: null,
+          multiBold: countBazaApproaches({ ok: r?.ok, sets: r?.sets, attempts }) >= 2,
         });
+        if (attempts.length > 1) {
+          for (let ai = 0; ai < attempts.length; ai += 1) {
+            const a = attempts[ai];
+            expanded.push({
+              date: "",
+              exercise: "",
+              task: null,
+              req: null,
+              ok: a?.ok ?? null,
+              pct: a?.pct ?? null,
+              sets: null,
+              attempts: [],
+              isAttempt: true,
+              approachNo: ai + 1,
+              multiBold: false,
+            });
+          }
+        }
         first = false;
       }
     }
@@ -7378,7 +7522,7 @@ async function updateFormaDbFillIndicator() {
   try {
     const st = await window.bisa.dbBazaCombinedStats(getDbLevelKey());
     const filled = Number(st?.filledRows ?? 0);
-    const max = Number(st?.maxRows ?? 36512);
+    const max = Number(st?.maxRows ?? 365000);
     if (!filled) {
       capEl.textContent = "пуста";
       return;
@@ -7402,7 +7546,7 @@ async function updateBazaHeaderDbIndicator() {
   if (el instanceof HTMLElement) {
     try {
       const filled = Number(st?.filledRows ?? 0);
-      const max = Number(st?.maxRows ?? 36512);
+      const max = Number(st?.maxRows ?? 365000);
       if (!filled) {
         el.textContent = "пуста";
       } else {

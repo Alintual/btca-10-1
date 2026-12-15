@@ -7,7 +7,7 @@
   var KV_USER_FILE_ID = "baza_file_identifier_user_l2_v1";
   var KV_IMPORT_FILE_ID = "baza_import_file_identifier_l2_v1";
   var KV_USER_FILE_ID_LEGACY = "baza_file_identifier_v1";
-  var DB_MAX_ROWS = 36512;
+  var DB_MAX_ROWS = 365000;
   var BACKUP_LEVEL_MARKER = "28.1";
 
   function normalizeBazaPeriod(from, to) {
@@ -89,21 +89,57 @@
     });
   }
 
+  function parseResultAttempts(raw) {
+    if (raw == null || raw === "") return [];
+    var parsed = raw;
+    if (typeof raw === "string") {
+      try { parsed = JSON.parse(raw); } catch (_) { return []; }
+    }
+    if (!Array.isArray(parsed)) return [];
+    var out = [];
+    parsed.forEach(function (item) {
+      if (!item || typeof item !== "object") return;
+      var ok = Number(item.ok);
+      if (!Number.isFinite(ok) || ok <= 0) return;
+      var req = item.req == null || item.req === "" ? null : Number(item.req);
+      var pct = item.pct == null || item.pct === "" ? null : Number(item.pct);
+      if (pct == null && req != null && Number.isFinite(req) && req > 0) pct = Math.round((ok / req) * 100);
+      out.push({
+        ok: ok,
+        req: req != null && Number.isFinite(req) ? req : null,
+        pct: pct != null && Number.isFinite(pct) ? pct : null
+      });
+    });
+    return out;
+  }
+
+  function attemptPct(ok, req) {
+    if (req != null && Number.isFinite(req) && req > 0) return Math.round((ok / req) * 100);
+    return null;
+  }
+
   function mergeClusterRowValues(oldRow, reqNew, okNew) {
     var okOld = oldRow && oldRow.ok != null ? Number(oldRow.ok) : null;
     var reqOld = oldRow && oldRow.req != null ? Number(oldRow.req) : null;
     var setsOld = oldRow && oldRow.sets != null ? Number(oldRow.sets) : null;
+    var attempts = parseResultAttempts(oldRow && oldRow.attempts);
     var hasReq = reqOld != null || reqNew != null;
     var reqMerged = hasReq ? (reqOld || 0) + (reqNew || 0) : null;
     var okNewNum = okNew == null ? null : Number(okNew);
     var okSum = (okOld || 0) + (okNewNum || 0);
     var okMerged = okSum > 0 ? okSum : null;
     var setsMerged = setsOld;
-    if (okNewNum != null && okNewNum > 0) setsMerged = (setsOld || 0) + 1;
+    if (okNewNum != null && okNewNum > 0) {
+      setsMerged = (setsOld || 0) + 1;
+      if (!attempts.length && okOld != null && okOld > 0 && setsOld === 1) {
+        attempts = [{ ok: okOld, req: reqOld, pct: attemptPct(okOld, reqOld) }];
+      }
+      attempts = attempts.concat([{ ok: okNewNum, req: reqNew, pct: attemptPct(okNewNum, reqNew) }]);
+    }
     var pctMerged = reqMerged != null && Number.isFinite(reqMerged) && reqMerged > 0 && okMerged != null
       ? Math.round((okMerged / reqMerged) * 100)
       : null;
-    return { req: reqMerged, ok: okMerged, pct: pctMerged, sets: setsMerged };
+    return { req: reqMerged, ok: okMerged, pct: pctMerged, sets: setsMerged, attempts: attempts };
   }
 
   /** Строка «с данными» для фильтра Задача (не пустой слот после записи Формы). */
@@ -248,12 +284,46 @@
     });
   }
 
+  function rowApproachCount(row) {
+    if (!row) return 0;
+    var attempts = Array.isArray(row.attempts) ? row.attempts : [];
+    if (attempts.length > 0) return attempts.length;
+    var sets = row.sets == null ? null : Number(row.sets);
+    if (sets != null && Number.isFinite(sets) && sets > 0) return sets;
+    var ok = row.ok == null ? null : Number(row.ok);
+    if (ok != null && Number.isFinite(ok) && ok > 0) return 1;
+    return 0;
+  }
+
+  function sumApproachesStore(storeName) {
+    return runTx([storeName], "readonly", function (transaction, finish, fail) {
+      var store = transaction.objectStore(storeName);
+      var req = store.openCursor();
+      var sum = 0;
+      req.onsuccess = function () {
+        var cursor = req.result;
+        if (!cursor) { finish(sum); return; }
+        sum += rowApproachCount(cursor.value);
+        cursor.continue();
+      };
+      req.onerror = function () { fail(req.error); };
+    });
+  }
+
   function countResults() {
     return countStore("results");
   }
 
   function countForeignResults() {
     return countStore("foreign_results");
+  }
+
+  function sumApproachesResults() {
+    return sumApproachesStore("results");
+  }
+
+  function sumApproachesForeignResults() {
+    return sumApproachesStore("foreign_results");
   }
 
   function countCluster(date, exercise) {
@@ -320,6 +390,7 @@
               ok: row.ok,
               pct: row.pct,
               sets: row.sets,
+              attempts: parseResultAttempts(row.attempts),
             });
             exercises[row.exercise] = true;
             // В поле Задача — только номера с реальными данными (ok/sets), не пустые слоты.
@@ -350,27 +421,24 @@
     if (!date || !ex) return Promise.resolve({ freeRows: DB_MAX_ROWS, neededRows: 12, totalRows: 0 });
     return runTx(["results"], "readonly", function (transaction, finish, fail) {
       var store = transaction.objectStore("results");
-      var countReq = store.count();
-      countReq.onerror = function () { fail(countReq.error); };
-      countReq.onsuccess = function () {
-        var totalRows = countReq.result || 0;
-        var cursorReq = store.openCursor();
-        var existing = 0;
-        cursorReq.onerror = function () { fail(cursorReq.error); };
-        cursorReq.onsuccess = function () {
-          var cursor = cursorReq.result;
-          if (!cursor) {
-            finish({
-              freeRows: Math.max(0, DB_MAX_ROWS - totalRows),
-              neededRows: Math.max(0, 12 - existing),
-              totalRows: totalRows,
-            });
-            return;
-          }
-          var row = cursor.value;
-          if (row.date === date && row.exercise === ex) existing += 1;
-          cursor.continue();
-        };
+      var cursorReq = store.openCursor();
+      var existing = 0;
+      var filledApproaches = 0;
+      cursorReq.onerror = function () { fail(cursorReq.error); };
+      cursorReq.onsuccess = function () {
+        var cursor = cursorReq.result;
+        if (!cursor) {
+          finish({
+            freeRows: Math.max(0, DB_MAX_ROWS - filledApproaches),
+            neededRows: Math.max(0, 12 - existing),
+            totalRows: filledApproaches,
+          });
+          return;
+        }
+        var row = cursor.value;
+        filledApproaches += rowApproachCount(row);
+        if (row.date === date && row.exercise === ex) existing += 1;
+        cursor.continue();
       };
     });
   }
@@ -406,6 +474,7 @@
                 ok: merged.ok,
                 pct: merged.pct,
                 sets: merged.sets,
+                attempts: merged.attempts || [],
               });
               putReq.onerror = function () { reject(putReq.error); };
             };
@@ -445,14 +514,18 @@
   }
 
   function dbStats() {
-    return countResults().then(function (totalRows) {
-      return { maxRows: DB_MAX_ROWS, totalRows: totalRows, filledRows: totalRows, empty: totalRows <= 0 };
+    return Promise.all([countResults(), sumApproachesResults()]).then(function (parts) {
+      var totalRows = parts[0];
+      var filledRows = parts[1];
+      return { maxRows: DB_MAX_ROWS, totalRows: totalRows, filledRows: filledRows, empty: filledRows <= 0 };
     });
   }
 
   function foreignDbStats() {
-    return countForeignResults().then(function (totalRows) {
-      return { totalRows: totalRows, filledRows: totalRows, empty: totalRows <= 0 };
+    return Promise.all([countForeignResults(), sumApproachesForeignResults()]).then(function (parts) {
+      var totalRows = parts[0];
+      var filledRows = parts[1];
+      return { totalRows: totalRows, filledRows: filledRows, empty: filledRows <= 0 };
     });
   }
 
@@ -461,20 +534,27 @@
   }
 
   function combinedDbStats() {
-    return countResults().then(function (ownRows) {
-      return countForeignResults().then(function (foreignRows) {
-        var filledRows = ownRows + foreignRows;
-        var dbSlots = (ownRows > 0 ? 1 : 0) + (foreignRows > 0 ? 1 : 0);
-        var maxRows = Math.max(dbSlots, 1) * DB_MAX_ROWS;
-        return {
-          maxRows: maxRows,
-          totalRows: filledRows,
-          filledRows: filledRows,
-          empty: filledRows <= 0,
-          ownRows: ownRows,
-          foreignRows: foreignRows,
-        };
-      });
+    return Promise.all([
+      countResults(),
+      countForeignResults(),
+      sumApproachesResults(),
+      sumApproachesForeignResults(),
+    ]).then(function (parts) {
+      var ownRows = parts[0];
+      var foreignRows = parts[1];
+      var ownFilled = parts[2];
+      var foreignFilled = parts[3];
+      var filledRows = ownFilled + foreignFilled;
+      var dbSlots = (ownRows > 0 ? 1 : 0) + (foreignRows > 0 ? 1 : 0);
+      var maxRows = Math.max(dbSlots, 1) * DB_MAX_ROWS;
+      return {
+        maxRows: maxRows,
+        totalRows: filledRows,
+        filledRows: filledRows,
+        empty: filledRows <= 0,
+        ownRows: ownFilled,
+        foreignRows: foreignFilled,
+      };
     });
   }
 
@@ -627,6 +707,7 @@
                   ok: row.ok == null ? null : Number(row.ok),
                   pct: row.pct == null ? null : Number(row.pct),
                   sets: row.sets == null ? null : Number(row.sets),
+                  attempts: Array.isArray(row.attempts) ? row.attempts : [],
                 });
               });
               finish({ ok: true });
@@ -662,6 +743,7 @@
                 ok: row.ok == null ? null : Number(row.ok),
                 pct: row.pct == null ? null : Number(row.pct),
                 sets: row.sets == null ? null : Number(row.sets),
+                attempts: Array.isArray(row.attempts) ? row.attempts : [],
               });
             });
           });
@@ -695,6 +777,7 @@
             ok: row.ok == null ? null : Number(row.ok),
             pct: row.pct == null ? null : Number(row.pct),
             sets: row.sets == null ? null : Number(row.sets),
+            attempts: Array.isArray(row.attempts) ? row.attempts : [],
           });
         });
       });

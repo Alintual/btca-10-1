@@ -3820,9 +3820,31 @@ body.is-training-level-1-accent .baza-down-btn:focus-visible {
   width: 9% !important;
 }
 
+/* «База»: колонка «Подход» + сжатие Упр/Требуется/Успех. */
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table .w-ex {
+  width: 18%;
+}
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table .w-req {
+  width: 17%;
+}
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table .w-approach {
+  width: 10%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody tr.baza-multi-summary td.w-task,
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody tr.baza-multi-summary td.w-ok,
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table tbody tr.baza-multi-summary td.w-pct {
+  font-weight: 700;
+}
+
 /* «База»: % шире за счёт Успех — граница на правом крае окна графика (см. syncBazaOkPctColumnsToDiagram). */
 .l2-pane[data-l2-pane="baza"] .baza-period-results-table .w-ok {
-  width: var(--baza-ok-w, 18%);
+  width: var(--baza-ok-w, 16%);
 }
 
 .l2-pane[data-l2-pane="baza"] .baza-period-results-table .w-pct {

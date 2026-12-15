@@ -20,6 +20,8 @@
       allowedTasks.forEach(function (t) {
         var r = byTask.get(t);
         var reqFromRule = rules.requiredByTask[t - 1];
+        var attempts = r && Array.isArray(r.attempts) ? r.attempts : [];
+        var multiBold = countBazaApproaches(r) >= 2;
         out.push({
           date: first ? dateIso : "",
           exercise: first ? exerciseKey : "",
@@ -30,7 +32,30 @@
           pct: r && r.pct != null ? r.pct : null,
           sets: r && r.sets != null ? r.sets : null,
           clusterFirst: first,
+          attempts: attempts,
+          isAttempt: false,
+          approachNo: null,
+          multiBold: multiBold,
         });
+        if (attempts.length > 1) {
+          attempts.forEach(function (a, ai) {
+            out.push({
+              date: "",
+              exercise: "",
+              exerciseKey: exerciseKey,
+              task: null,
+              req: null,
+              ok: a && a.ok != null ? a.ok : null,
+              pct: a && a.pct != null ? a.pct : null,
+              sets: null,
+              clusterFirst: false,
+              attempts: [],
+              isAttempt: true,
+              approachNo: ai + 1,
+              multiBold: false,
+            });
+          });
+        }
         first = false;
       });
     }
@@ -80,16 +105,37 @@
     return window.BTCA_BAZA_DIAGRAM;
   }
 
-  function formatBazaReqCell(exerciseRulesFn, b5FromValueFn, exerciseKey, task, okMerged, setsCount) {
+  function formatBazaReqCell(exerciseRulesFn, b5FromValueFn, exerciseKey, task) {
     var ex = String(exerciseKey || "").trim();
     var t = Number(task || 0);
     if (!ex || !Number.isFinite(t) || t < 1 || t > 12) return "";
     var rules = exerciseRulesFn(b5FromValueFn(ex));
     var baseN = rules.requiredByTask[t - 1];
     if (baseN == null) return "";
-    if (okMerged == null) return String(baseN);
-    var k = setsCount != null && setsCount > 0 ? setsCount : 1;
-    return baseN + " x " + k;
+    return String(baseN);
+  }
+
+  function countBazaApproaches(row) {
+    if (!row) return 0;
+    var attempts = Array.isArray(row.attempts) ? row.attempts : [];
+    if (attempts.length > 0) return attempts.length;
+    var sets = row.sets == null ? null : Number(row.sets);
+    if (sets != null && Number.isFinite(sets) && sets > 0) return sets;
+    var ok = row.ok == null ? null : Number(row.ok);
+    if (ok != null && Number.isFinite(ok) && ok > 0) return 1;
+    return 0;
+  }
+
+  function formatBazaApproachCell(row) {
+    if (!row) return "";
+    if (row.isAttempt) {
+      var n = row.approachNo == null ? null : Number(row.approachNo);
+      return n != null && Number.isFinite(n) && n > 0 ? String(n) : "";
+    }
+    var count = countBazaApproaches(row);
+    if (count <= 0) return "";
+    if (count === 1) return "1";
+    return "-";
   }
 
   function sanitizeBazaFileIdentifier(raw) {
@@ -111,6 +157,7 @@
       return api ? api.renderBazaDiagramSvg.apply(api, arguments) : "";
     },
     formatBazaReqCell: formatBazaReqCell,
+    formatBazaApproachCell: formatBazaApproachCell,
     bazaTaskColor: function (task) {
       var api = diagramApi();
       return api ? api.bazaTaskColor(task) : "#111827";

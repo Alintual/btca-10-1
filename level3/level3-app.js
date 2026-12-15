@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.219";
+  var VERSION = "10.1.220";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -1515,12 +1515,27 @@
       '<div class="btca-l1-baza-col btca-l1-baza-col--ex"><span>Упражнение</span></div>' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--task"><span>Задачи</span></div>' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--req"><span>Требуется</span></div>' +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--approach"><span>Подход</span></div>' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--ok"><span>Успех</span></div>' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--pct"><span>%</span></div>' +
       "</div></div>";
   }
 
   function renderBazaTableRowHtml(row) {
+    var rowClass = "btca-l1-baza-table-row";
+    var approachText = BAZA && typeof BAZA.formatBazaApproachCell === "function"
+      ? BAZA.formatBazaApproachCell(row)
+      : "";
+    if (row.isAttempt) {
+      return '<div class="' + rowClass + '">' +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--date"><span></span></div>' +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--ex"><span></span></div>' +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--task"><span></span></div>' +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--req"><span></span></div>' +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--approach"><span>' + escapeHtml(approachText) + "</span></div>" +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--ok"><span>' + (row.ok == null ? "" : row.ok) + "</span></div>" +
+        '<div class="btca-l1-baza-col btca-l1-baza-col--pct"><span>' + (row.pct == null ? "" : row.pct) + "</span></div></div>";
+    }
     var exKey = row.exerciseKey || row.exercise;
     var exLabel = row.exercise ? labelForExerciseValue(exKey) : "";
     var reqText = BAZA
@@ -1528,15 +1543,16 @@
       : (row.req == null ? "—" : String(row.req));
     if (!reqText && row.req != null) reqText = String(row.req);
     if (!reqText) reqText = "—";
-    var rowClass = "btca-l1-baza-table-row";
     if (row.clusterFirst === true) rowClass += " btca-l1-baza-table-row--cluster-first";
     if (row.clusterFirst === false) rowClass += " btca-l1-baza-table-row--cluster";
+    if (row.multiBold) rowClass += " btca-l1-baza-table-row--multi-bold";
     return '<div class="' + rowClass + '">' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--date"><span>' +
       escapeHtml(row.date ? formatIsoDateAsDdMmYyyy(row.date) : "") + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--ex"><span>' + escapeHtml(exLabel) + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--task"><span>' + row.task + "</span></div>" +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--task"><span>' + (row.task == null ? "" : row.task) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--req"><span>' + escapeHtml(reqText) + "</span></div>" +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--approach"><span>' + escapeHtml(approachText) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--ok"><span>' + (row.ok == null ? "—" : row.ok) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--pct"><span>' + (row.pct == null ? "—" : row.pct) + "</span></div></div>";
   }
