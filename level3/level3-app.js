@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.225";
+  var VERSION = "10.1.226";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -2957,10 +2957,20 @@
     btn.setAttribute("aria-pressed", listening ? "true" : "false");
   }
 
-  function applyFormaNoteVoiceText(content, spoken) {
+  function polishFormaNoteSpeech(text) {
+    var raw = String(text || "").trim();
+    if (!raw) return "";
+    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.polishNoteText === "function") {
+      return window.BTCA_VOICE.polishNoteText(raw);
+    }
+    return raw;
+  }
+
+  function applyFormaNoteVoiceText(content, spoken, polish) {
     var input = content && content.querySelector("[data-btca-forma-note-input]");
     if (!input) return;
     var piece = String(spoken || "").trim();
+    if (polish) piece = polishFormaNoteSpeech(piece);
     var base = String(formaNoteVoiceBase || "");
     var next = piece ? (base ? base.replace(/\s+$/g, "") + " " + piece : piece) : base;
     input.value = next;
@@ -2969,9 +2979,26 @@
     refreshFormaSaveButton(content);
   }
 
+  function refineFormaNoteSpeech(content, spoken) {
+    if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.refineNoteText !== "function") return;
+    var piece = String(spoken || "").trim();
+    if (!piece) return;
+    var base = String(formaNoteVoiceBase || "");
+    window.BTCA_VOICE.refineNoteText(piece).then(function (polished) {
+      var input = content && content.querySelector("[data-btca-forma-note-input]");
+      if (!input || !input.isConnected) return;
+      var current = String(input.value || "");
+      var expected = polishFormaNoteSpeech(piece);
+      var expectedFull = expected ? (base ? base.replace(/\s+$/g, "") + " " + expected : expected) : base;
+      if (current !== expectedFull) return;
+      applyFormaNoteVoiceText(content, polished, false);
+    }).catch(function () { /* локальная правка уже стоит */ });
+  }
+
   function finishFormaNoteVoice(content, rawText) {
     formaNoteVoiceBusy = false;
-    applyFormaNoteVoiceText(content, rawText);
+    applyFormaNoteVoiceText(content, rawText, true);
+    refineFormaNoteSpeech(content, rawText);
     syncFormaNoteMic(content);
   }
 
@@ -3156,9 +3183,9 @@
           '<div class="btca-l1-table-cell btca-l1-col--pct"><span class="btca-l1-td' +
           (!row.active ? " btca-l1-td--muted" : "") + '">' + escapeHtml(row.pct) + "</span></div></div>";
       }).join("") +
-      "</div></div></div></div>" +
+      "</div>" +
       formaNotePanelHtml() +
-      "</div></div>";
+      "</div></div></div></div></div>";
 
     content.querySelector("[data-btca-forma-date]").addEventListener("click", function () {
       openDateInput(state.ui.trainingDate, function (iso) {

@@ -2749,12 +2749,15 @@ body.btca-apple-comfort .btca-l1-chart-panel {
 }
 
 .btca-l1-forma-body .btca-l1-table-scroll {
+  display: flex;
+  flex-direction: column;
   padding: 0;
 }
 
 .btca-l1-forma-body .btca-l1-table-body {
+  flex: 0 0 auto;
   min-height: calc(var(--btca-l1-table-row) * 12);
-  padding-bottom: calc(var(--btca-l1-table-row) * 2);
+  padding-bottom: 0;
 }
 
 .btca-l1-forma-body .btca-l1-table-head .btca-l1-table-row,
@@ -2768,12 +2771,14 @@ body.btca-apple-comfort .btca-l1-chart-panel {
 }
 
 .btca-l1-forma-note {
-  flex-shrink: 0;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   box-sizing: border-box;
+  min-height: calc(100% - var(--btca-l1-table-row));
   margin: 0;
   padding: 6px 8px 8px;
-  border: 1px solid rgba(17, 24, 39, 0.55);
-  border-top: 0;
+  border: 0;
   border-radius: 0;
   background: #a2c4c9;
 }
@@ -2813,8 +2818,8 @@ body.btca-apple-comfort .btca-l1-chart-panel {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(34rem / 17);
-  height: calc(34rem / 17);
+  width: calc(30rem / 17);
+  height: calc(30rem / 17);
   margin: 0;
   padding: 0;
   border: 2px solid transparent;
@@ -2829,8 +2834,8 @@ body.btca-apple-comfort .btca-l1-chart-panel {
 
 .btca-l1-forma-note__mic img {
   display: block;
-  width: calc(26rem / 17);
-  height: calc(26rem / 17);
+  width: calc(23rem / 17);
+  height: calc(23rem / 17);
   object-fit: contain;
   pointer-events: none;
   user-select: none;
@@ -2843,10 +2848,11 @@ body.btca-apple-comfort .btca-l1-chart-panel {
 
 .btca-l1-forma-note__input {
   display: block;
+  flex: 1 1 auto;
   box-sizing: border-box;
   width: 100%;
   min-height: calc(26rem / 17 * 2 + 12px);
-  max-height: 22vh;
+  max-height: none;
   margin: 0;
   padding: 6px 10px;
   border: 0;
@@ -3569,7 +3575,7 @@ body.btca-apple-comfort .btca-l1-chart-panel {
   padding-bottom: calc(212px + env(safe-area-inset-bottom));
 }
 
-.btca-l1-forma--numpad-open .btca-l1-forma-body .btca-l1-table-body {
+.btca-l1-forma--numpad-open .btca-l1-forma-body .btca-l1-table-scroll {
   padding-bottom: calc(220px + env(safe-area-inset-bottom));
 }
 
@@ -4018,8 +4024,8 @@ body.btca-apple-comfort .btca-l1-ok-input {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(34rem / 17);
-  height: calc(34rem / 17);
+  width: calc(30rem / 17);
+  height: calc(30rem / 17);
   margin: 0;
   padding: 0;
   border: 2px solid transparent;
@@ -4034,8 +4040,8 @@ body.btca-apple-comfort .btca-l1-ok-input {
 
 .btca-level1-picker__search-mic img {
   display: block;
-  width: calc(26rem / 17);
-  height: calc(26rem / 17);
+  width: calc(23rem / 17);
+  height: calc(23rem / 17);
   object-fit: contain;
   pointer-events: none;
   user-select: none;
@@ -4757,19 +4763,20 @@ body.btca-level3-mode .btca-date-picker-day--selected {
 }
 
 .btca-l1-baza-col--has-note {
-  padding-right: 22px;
+  padding-right: calc(28rem / 17);
 }
 
 .btca-l1-baza-note-clip {
   position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 2px;
+  top: 2px;
+  bottom: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
   margin: 0;
   padding: 0;
   border: 0;
@@ -4783,8 +4790,8 @@ body.btca-level3-mode .btca-date-picker-day--selected {
 
 .btca-l1-baza-note-clip img {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   pointer-events: none;
   user-select: none;

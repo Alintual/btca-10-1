@@ -1810,8 +1810,8 @@ body.is-baza-screenshot-freeze {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 28px;
-  height: 28px;
+  width: 25px;
+  height: 25px;
   padding: 0;
   border: 2px solid transparent;
   border-radius: 50%;
@@ -1821,8 +1821,8 @@ body.is-baza-screenshot-freeze {
 
 .polez-catalog-search-mic img {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 19px;
+  height: 19px;
   object-fit: contain;
   pointer-events: none;
   user-select: none;

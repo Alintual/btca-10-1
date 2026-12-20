@@ -236,6 +236,104 @@
     return correctDictionaryPhrase(phrase);
   }
 
+  var NOTE_FIXES = {
+    "щас": "сейчас",
+    "че": "что",
+    "чо": "что",
+    "ниче": "ничего",
+    "вообщем": "в общем",
+    "извени": "извини",
+    "извените": "извините",
+    "пожалуйсто": "пожалуйста",
+    "пожалста": "пожалуйста",
+    "севодня": "сегодня",
+    "тренирока": "тренировка",
+    "тренирову": "тренировку",
+    "упражнене": "упражнение",
+    "упражненя": "упражнения",
+    "бильярд": "бильярд",
+    "бильярда": "бильярда"
+  };
+
+  var NOTE_QUESTION = /^(кто|что|где|когда|куда|откуда|почему|зачем|как|сколько|какой|какая|какое|какие|чей|чья|чьё|чьи)(\s|$)/i;
+  var NOTE_COMMA_BEFORE = ["потому что", "так как", "несмотря на", "для того чтобы", "чтобы", "который", "которая", "которое", "которые", "которого", "которой", "которых", "если", "когда", "хотя", "пока", "чтобы"];
+
+  function capitalizeRu(text) {
+    return String(text || "").replace(/(^|[.!?…]\s+)([a-zа-яё])/gi, function (all, lead, ch) {
+      return lead + ch.toUpperCase();
+    });
+  }
+
+  function correctNoteWords(text) {
+    var words = String(text || "").split(" ");
+    var out = [];
+    for (var i = 0; i < words.length; i += 1) {
+      var word = words[i];
+      var key = word.toLowerCase().replace(/ё/g, "е");
+      if (NOTE_FIXES[key]) {
+        out.push(NOTE_FIXES[key]);
+        continue;
+      }
+      var fixed = correctDictionaryPhrase(word);
+      out.push(fixed && fixed !== word ? fixed : word);
+    }
+    return out.join(" ");
+  }
+
+  function punctuateNote(text) {
+    var phrase = String(text || "").replace(/\s+/g, " ").trim();
+    if (!phrase) return "";
+    var lower = phrase.toLowerCase();
+    NOTE_COMMA_BEFORE.forEach(function (conj) {
+      var re = new RegExp("([^,;:.!?\\s])\\s+(" + conj.replace(/\s+/g, "\\s+") + ")(?=\\s|$)", "gi");
+      phrase = phrase.replace(re, "$1, $2");
+    });
+    phrase = phrase.replace(/([^,;:.!?\s])\s+(а|но|однако)\s+/gi, "$1, $2 ");
+    phrase = phrase.replace(/\s+([,.!?])/g, "$1");
+    phrase = phrase.replace(/([,.!?])([^\s])/g, "$1 $2");
+    phrase = capitalizeRu(phrase);
+    if (!/[.!?…]$/.test(phrase)) {
+      phrase += NOTE_QUESTION.test(lower) ? "?" : ".";
+    }
+    return phrase;
+  }
+
+  function polishNoteText(text) {
+    var phrase = String(text || "").replace(/\s+/g, " ").trim();
+    if (!phrase) return "";
+    phrase = correctNoteWords(phrase);
+    return punctuateNote(phrase);
+  }
+
+  function applyLanguageTool(text, matches) {
+    var next = String(text || "");
+    var list = Array.isArray(matches) ? matches.slice() : [];
+    list.sort(function (a, b) { return (b.offset || 0) - (a.offset || 0); });
+    list.forEach(function (match) {
+      var repl = match && match.replacements && match.replacements[0] && match.replacements[0].value;
+      if (!repl || match.offset == null || match.length == null) return;
+      next = next.slice(0, match.offset) + repl + next.slice(match.offset + match.length);
+    });
+    return next;
+  }
+
+  function refineNoteText(text) {
+    var local = polishNoteText(text);
+    if (!local || typeof fetch !== "function") return Promise.resolve(local);
+    var body = "language=ru-RU&text=" + encodeURIComponent(local);
+    return fetch("https://api.languagetool.org/v2/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body
+    }).then(function (response) {
+      if (!response || !response.ok) return local;
+      return response.json().then(function (data) {
+        var fixed = applyLanguageTool(local, data && data.matches);
+        return polishNoteText(fixed) || local;
+      });
+    }).catch(function () { return local; });
+  }
+
   function resultText(detail) {
     if (!detail) return "";
     if (detail.result && typeof detail.result.text === "string") return detail.result.text;
@@ -384,6 +482,8 @@
     start: startListening,
     stop: function () { return stopActive(true); },
     cancel: function () { return stopActive(false); },
-    normalizeSearchPhrase: normalizeSearchPhrase
+    normalizeSearchPhrase: normalizeSearchPhrase,
+    polishNoteText: polishNoteText,
+    refineNoteText: refineNoteText
   };
 })();
