@@ -298,9 +298,38 @@
     return phrase;
   }
 
+  function digitsFromSpeech(text) {
+    var words = String(text || "").split(/\s+/).filter(Boolean);
+    var out = [];
+    var i = 0;
+    while (i < words.length) {
+      var bestLen = 0;
+      var bestVal = "";
+      var maxLen = Math.min(8, words.length - i);
+      for (var len = maxLen; len >= 1; len -= 1) {
+        var chunk = words.slice(i, i + len).join(" ").replace(/[.,!?…]+$/g, "");
+        var num = parseRussianNumber(chunk);
+        if (num !== "") {
+          bestLen = len;
+          bestVal = num;
+          break;
+        }
+      }
+      if (bestLen) {
+        out.push(bestVal);
+        i += bestLen;
+      } else {
+        out.push(words[i]);
+        i += 1;
+      }
+    }
+    return out.join(" ");
+  }
+
   function polishNoteText(text) {
     var phrase = String(text || "").replace(/\s+/g, " ").trim();
     if (!phrase) return "";
+    phrase = digitsFromSpeech(phrase);
     phrase = correctNoteWords(phrase);
     return punctuateNote(phrase);
   }
@@ -451,15 +480,19 @@
           session.processor = processor;
           session.mute = mute;
           active = session;
-          session.silenceTimer = window.setInterval(function () {
-            if (active !== session || !session.heard) return;
-            if (Date.now() - session.lastVoiceAt < 1400) return;
-            if (typeof handlers.onSilence === "function") handlers.onSilence();
-          }, 200);
+          var silenceMs = handlers.silenceMs == null ? 1400 : Number(handlers.silenceMs);
+          var maxMs = handlers.maxMs == null ? 10000 : Number(handlers.maxMs);
+          if (silenceMs > 0) {
+            session.silenceTimer = window.setInterval(function () {
+              if (active !== session || !session.heard) return;
+              if (Date.now() - session.lastVoiceAt < silenceMs) return;
+              if (typeof handlers.onSilence === "function") handlers.onSilence();
+            }, 200);
+          }
           session.maxTimer = window.setTimeout(function () {
             if (active !== session) return;
             if (typeof handlers.onSilence === "function") handlers.onSilence();
-          }, 10000);
+          }, maxMs > 0 ? maxMs : 10000);
           if (typeof handlers.onStart === "function") handlers.onStart();
           return "";
         }).catch(function (error) {
