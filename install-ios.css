@@ -4763,7 +4763,7 @@ body.btca-level3-mode .btca-date-picker-day--selected {
 }
 
 .btca-l1-baza-col--has-note {
-  padding-right: calc(22rem / 17);
+  padding-right: calc(24rem / 17);
 }
 
 .btca-l1-baza-note-clip {
@@ -4825,16 +4825,16 @@ body.btca-level3-mode .btca-date-picker-day--selected {
   max-height: 72%;
   overflow: auto;
   padding: 10px 12px;
-  border: 1px solid rgba(17, 24, 39, 0.55);
-  border-radius: 8px;
-  background: #ffffff;
-  color: #000000;
+  border: 2px solid #ffffff;
+  border-radius: 12px;
+  background: #c5d9dc;
+  color: #111111;
   -webkit-overflow-scrolling: touch;
 }
 
 .btca-l1-baza-note-dialog__text {
   margin: 0;
-  color: #000000;
+  color: #111111;
   font-size: 1rem;
   font-weight: 400;
   line-height: calc(26rem / 17);

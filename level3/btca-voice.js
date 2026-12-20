@@ -274,6 +274,10 @@
         out.push(NOTE_FIXES[key]);
         continue;
       }
+      if (/[,.:;!?—\-]/.test(word)) {
+        out.push(word);
+        continue;
+      }
       var fixed = correctDictionaryPhrase(word);
       out.push(fixed && fixed !== word ? fixed : word);
     }
@@ -298,25 +302,64 @@
     return phrase;
   }
 
-  function digitsFromSpeech(text) {
-    var words = String(text || "").split(/\s+/).filter(Boolean);
+  var NOTE_PUNCT = [
+    ["вопросительный знак", "?"],
+    ["восклицательный знак", "!"],
+    ["точка с запятой", ";"],
+    ["открывающая скобка", "("],
+    ["закрывающая скобка", ")"],
+    ["открывающая кавычка", "«"],
+    ["закрывающая кавычка", "»"],
+    ["многоточие", "..."],
+    ["запятая", ","],
+    ["двоеточие", ":"],
+    ["тире", "—"],
+    ["дефис", "-"],
+    ["точка", "."]
+  ];
+
+  function replaceSpokenPunctuation(text) {
+    var phrase = " " + String(text || "").toLowerCase().replace(/ё/g, "е") + " ";
+    NOTE_PUNCT.forEach(function (pair) {
+      var re = new RegExp("\\s" + pair[0].replace(/\s+/g, "\\s+") + "\\s", "g");
+      phrase = phrase.replace(re, " " + pair[1] + " ");
+    });
+    return phrase.replace(/\s+/g, " ").trim();
+  }
+
+  var NOTE_NUM_FORMS = {
+    одного: "один", одной: "одна", двух: "два", трех: "три", трёх: "три", четырех: "четыре", четырёх: "четыре",
+    пяти: "пять", шести: "шесть", семи: "семь", восьми: "восемь", девяти: "девять", десяти: "десять",
+    одиннадцати: "одиннадцать", двенадцати: "двенадцать", тринадцати: "тринадцать", четырнадцати: "четырнадцать",
+    пятнадцати: "пятнадцать", шестнадцати: "шестнадцать", семнадцати: "семнадцать", восемнадцати: "восемнадцать",
+    девятнадцати: "девятнадцать", двадцати: "двадцать", тридцати: "тридцать", сорока: "сорок",
+    пятидесяти: "пятьдесят", шестидесяти: "шестьдесят", семидесяти: "семьдесят", восьмидесяти: "восемьдесят",
+    девяноста: "девяносто", ста: "сто"
+  };
+
+  function replaceSpokenNumbers(text) {
+    var words = String(text || "").split(" ").filter(Boolean).map(function (word) {
+      var key = word.toLowerCase().replace(/ё/g, "е");
+      return NOTE_NUM_FORMS[key] || NOTE_NUM_FORMS[word.toLowerCase()] || word;
+    });
     var out = [];
     var i = 0;
     while (i < words.length) {
+      var best = "";
       var bestLen = 0;
-      var bestVal = "";
       var maxLen = Math.min(8, words.length - i);
       for (var len = maxLen; len >= 1; len -= 1) {
-        var chunk = words.slice(i, i + len).join(" ").replace(/[.,!?…]+$/g, "");
-        var num = parseRussianNumber(chunk);
+        var chunk = words.slice(i, i + len).join(" ");
+        if (/^[,.:;!?—\-«»()]+$/.test(chunk)) break;
+        var num = parseRussianNumber(chunk.replace(/[,.:;!?—\-«»()]/g, " "));
         if (num !== "") {
+          best = num;
           bestLen = len;
-          bestVal = num;
           break;
         }
       }
       if (bestLen) {
-        out.push(bestVal);
+        out.push(best);
         i += bestLen;
       } else {
         out.push(words[i]);
@@ -329,7 +372,10 @@
   function polishNoteText(text) {
     var phrase = String(text || "").replace(/\s+/g, " ").trim();
     if (!phrase) return "";
-    phrase = digitsFromSpeech(phrase);
+    phrase = replaceSpokenPunctuation(phrase);
+    phrase = replaceSpokenNumbers(phrase);
+    phrase = phrase.replace(/\s+([,.:;!?])/g, "$1");
+    phrase = phrase.replace(/([,.:;!?])(?=[^\s])/g, "$1 ");
     phrase = correctNoteWords(phrase);
     return punctuateNote(phrase);
   }
@@ -480,8 +526,8 @@
           session.processor = processor;
           session.mute = mute;
           active = session;
-          var silenceMs = handlers.silenceMs == null ? 1400 : Number(handlers.silenceMs);
-          var maxMs = handlers.maxMs == null ? 10000 : Number(handlers.maxMs);
+          var silenceMs = handlers.holdUntilMax ? 0 : 1400;
+          var maxMs = Number(handlers.maxMs) > 0 ? Number(handlers.maxMs) : 10000;
           if (silenceMs > 0) {
             session.silenceTimer = window.setInterval(function () {
               if (active !== session || !session.heard) return;
@@ -492,7 +538,7 @@
           session.maxTimer = window.setTimeout(function () {
             if (active !== session) return;
             if (typeof handlers.onSilence === "function") handlers.onSilence();
-          }, maxMs > 0 ? maxMs : 10000);
+          }, maxMs);
           if (typeof handlers.onStart === "function") handlers.onStart();
           return "";
         }).catch(function (error) {
