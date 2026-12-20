@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.224";
+  var VERSION = "10.1.225";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -12,6 +12,7 @@
   var BRANDING_MIC_IDLE = "branding/micr_0_.png";
   var BRANDING_MIC_READY = "branding/micr_1_.png";
   var BRANDING_MIC_LISTEN = "branding/micr_3_.png";
+  var BRANDING_CLIP = "branding/clip.png";
   var BRANDING_GAL = "branding/gal.png";
   var TRAILING_SLOT_W = 112;
   var NAV_FILTER_ALL = "all";
@@ -697,6 +698,10 @@
 
   var formaOkFocusState = { task: null, blockDismissUntil: 0 };
   var formaSaveInFlight = false;
+  var formaNoteDraft = { date: "", exercise: "", text: "", stored: "", hydrated: false, userEdited: false };
+  var formaNoteSaveSeq = 0;
+  var formaNoteVoiceBusy = false;
+  var formaNoteVoiceBase = "";
   var formaSaveWatchdog = null;
 
   function readTaskOkFromDom(content) {
@@ -982,7 +987,7 @@
       if (pctCell) pctCell.textContent = row.pct;
     });
     syncFormaOkCaret(content);
-    syncFormaSaveButton(content, forma.canSave);
+    refreshFormaSaveButton(content);
   }
 
   function getFormaNumpadObstruction(content) {
@@ -1528,7 +1533,32 @@
       });
     }
 
-    return chain.then(function () { return items; });
+    return chain.then(function () { return attachBazaNotes(items); });
+  }
+
+  function attachBazaNotes(items) {
+    if (!DB || typeof DB.listNotes !== "function") return Promise.resolve(items);
+    return DB.listNotes().then(function (notes) {
+      var map = {};
+      (notes || []).forEach(function (note) {
+        var text = String(note && note.text || "").trim();
+        if (!text) return;
+        map[String(note.date || "") + "|" + String(note.exercise || "")] = text;
+      });
+      (items || []).forEach(function (item) {
+        if (!item || item.kind !== "row" || String(item.key || "").indexOf("own-") !== 0) return;
+        var row = item.row;
+        if (!row || row.isAttempt || row.clusterFirst === false) return;
+        var date = String(row.date || "").trim();
+        var ex = String(row.exerciseKey || row.exercise || "").trim();
+        var text = map[date + "|" + ex];
+        if (!text) return;
+        row.noteText = text;
+        row.noteDate = date;
+        row.noteExercise = ex;
+      });
+      return items;
+    }).catch(function () { return items; });
   }
 
   function bazaTableColumnsHeadHtml() {
@@ -1569,10 +1599,17 @@
     if (row.clusterFirst === false) rowClass += " btca-l1-baza-table-row--cluster";
     if (row.multiBold) rowClass += " btca-l1-baza-table-row--multi-bold";
     var boldOpen = row.multiBold ? '<span style="font-weight:600">' : "<span>";
+    var noteText = String(row.noteText || "").trim();
+    var noteBtn = noteText
+      ? '<button type="button" class="btca-l1-baza-note-clip" data-btca-baza-note="' + escapeHtml(noteText) +
+        '" aria-label="Примечание"><img src="' + escapeHtml(brandingUrl(BRANDING_CLIP)) +
+        '" alt="" draggable="false"></button>'
+      : "";
     return '<div class="' + rowClass + '">' +
       '<div class="btca-l1-baza-col btca-l1-baza-col--date"><span>' +
       escapeHtml(row.date ? formatIsoDateAsDdMmYyyy(row.date) : "") + "</span></div>" +
-      '<div class="btca-l1-baza-col btca-l1-baza-col--ex"><span>' + escapeHtml(exLabel) + "</span></div>" +
+      '<div class="btca-l1-baza-col btca-l1-baza-col--ex' + (noteText ? " btca-l1-baza-col--has-note" : "") +
+      '"><span>' + escapeHtml(exLabel) + "</span>" + noteBtn + "</div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--task">' + boldOpen + (row.task == null ? "" : row.task) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--req"><span>' + escapeHtml(reqText) + "</span></div>" +
       '<div class="btca-l1-baza-col btca-l1-baza-col--approach"><span>' + escapeHtml(approachText) + "</span></div>" +
@@ -2859,7 +2896,214 @@
     return { rows: rows, canSave: hasAnyValidOk && allActiveOkAreEmptyOrValid, allActiveOkAreEmptyOrValid: allActiveOkAreEmptyOrValid };
   }
 
+  function normalizeFormaNoteText(text) {
+    return String(text || "").replace(/\s+$/g, "").replace(/^\s+/g, "");
+  }
+
+  function readFormaNoteInput(content) {
+    var input = content && content.querySelector("[data-btca-forma-note-input]");
+    return input ? String(input.value || "") : String(formaNoteDraft.text || "");
+  }
+
+  function captureFormaNoteDraft(content) {
+    var panel = content && content.querySelector("[data-btca-forma-note]");
+    var input = panel && panel.querySelector("[data-btca-forma-note-input]");
+    if (!panel || !input) return;
+    if (panel.getAttribute("data-btca-forma-note-date") !== String(state.ui.trainingDate || "")) return;
+    if (panel.getAttribute("data-btca-forma-note-ex") !== String(state.ui.exerciseValue || "")) return;
+    formaNoteDraft.date = String(state.ui.trainingDate || "");
+    formaNoteDraft.exercise = String(state.ui.exerciseValue || "");
+    formaNoteDraft.text = String(input.value || "");
+  }
+
+  function resetFormaNoteDraftIfContextChanged() {
+    var date = String(state.ui.trainingDate || "");
+    var ex = String(state.ui.exerciseValue || "");
+    if (formaNoteDraft.date === date && formaNoteDraft.exercise === ex) return;
+    formaNoteDraft = { date: date, exercise: ex, text: "", stored: "", hydrated: false, userEdited: false };
+  }
+
+  function formaNotePanelHtml() {
+    var date = String(state.ui.trainingDate || "");
+    var ex = String(state.ui.exerciseValue || "");
+    return '<div class="btca-l1-forma-note" data-btca-forma-note' +
+      ' data-btca-forma-note-date="' + escapeHtml(date) + '"' +
+      ' data-btca-forma-note-ex="' + escapeHtml(ex) + '">' +
+      '<div class="btca-l1-forma-note__head">' +
+      '<div class="btca-l1-forma-note__title">' +
+      '<img class="btca-l1-forma-note__clip" src="' + escapeHtml(brandingUrl(BRANDING_CLIP)) + '" alt="" draggable="false">' +
+      "<span>Примечание</span></div>" +
+      '<button type="button" class="btca-l1-forma-note__mic" data-btca-forma-note-mic aria-label="Голосовой ввод">' +
+      '<img src="' + escapeHtml(brandingUrl(BRANDING_MIC_READY)) + '" alt="" draggable="false">' +
+      "</button></div>" +
+      '<textarea class="btca-l1-forma-note__input" data-btca-forma-note-input rows="2"' +
+      ' autocomplete="off" spellcheck="false">' + escapeHtml(formaNoteDraft.text || "") + "</textarea></div>";
+  }
+
+  function cancelFormaNoteVoice() {
+    formaNoteVoiceBusy = false;
+    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.isListening === "function" && window.BTCA_VOICE.isListening()) {
+      window.BTCA_VOICE.cancel();
+    }
+  }
+
+  function syncFormaNoteMic(content) {
+    var btn = content && content.querySelector("[data-btca-forma-note-mic]");
+    if (!btn) return;
+    var img = btn.querySelector("img");
+    var listening = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening()) || formaNoteVoiceBusy;
+    if (img) img.src = brandingUrl(listening ? BRANDING_MIC_LISTEN : BRANDING_MIC_READY);
+    btn.classList.toggle("is-listening", listening);
+    btn.setAttribute("aria-pressed", listening ? "true" : "false");
+  }
+
+  function applyFormaNoteVoiceText(content, spoken) {
+    var input = content && content.querySelector("[data-btca-forma-note-input]");
+    if (!input) return;
+    var piece = String(spoken || "").trim();
+    var base = String(formaNoteVoiceBase || "");
+    var next = piece ? (base ? base.replace(/\s+$/g, "") + " " + piece : piece) : base;
+    input.value = next;
+    formaNoteDraft.text = next;
+    formaNoteDraft.userEdited = true;
+    refreshFormaSaveButton(content);
+  }
+
+  function finishFormaNoteVoice(content, rawText) {
+    formaNoteVoiceBusy = false;
+    applyFormaNoteVoiceText(content, rawText);
+    syncFormaNoteMic(content);
+  }
+
+  function stopFormaNoteVoice(content) {
+    if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
+    formaNoteVoiceBusy = true;
+    if (!window.BTCA_VOICE) {
+      formaNoteVoiceBusy = false;
+      syncFormaNoteMic(content);
+      return;
+    }
+    window.BTCA_VOICE.stop().then(function (text) {
+      finishFormaNoteVoice(content, text);
+    }).catch(function () {
+      formaNoteVoiceBusy = false;
+      syncFormaNoteMic(content);
+    });
+  }
+
+  function refreshFormaSaveButton(content) {
+    if (!content) return;
+    var forma = computeFormaRows();
+    if (forma.canSave) {
+      syncFormaSaveButton(content, true);
+      return;
+    }
+    if (!forma.allActiveOkAreEmptyOrValid) {
+      syncFormaSaveButton(content, false);
+      return;
+    }
+    var seq = ++formaNoteSaveSeq;
+    var date = String(state.ui.trainingDate || "");
+    var ex = String(state.ui.exerciseValue || "");
+    var note = normalizeFormaNoteText(readFormaNoteInput(content));
+    if (!DB || typeof DB.hasOwnCluster !== "function") {
+      syncFormaSaveButton(content, false);
+      return;
+    }
+    Promise.all([DB.hasOwnCluster(date, ex), DB.getNote(date, ex)]).then(function (parts) {
+      if (seq !== formaNoteSaveSeq || !content.isConnected) return;
+      if (String(state.ui.trainingDate || "") !== date || String(state.ui.exerciseValue || "") !== ex) return;
+      formaNoteDraft.stored = String(parts[1] || "");
+      syncFormaSaveButton(content, !!parts[0] && note !== formaNoteDraft.stored);
+    }).catch(function () {
+      if (seq !== formaNoteSaveSeq) return;
+      syncFormaSaveButton(content, false);
+    });
+  }
+
+  function hydrateFormaNote(content) {
+    var date = String(state.ui.trainingDate || "");
+    var ex = String(state.ui.exerciseValue || "");
+    if (formaNoteDraft.hydrated && formaNoteDraft.date === date && formaNoteDraft.exercise === ex) {
+      refreshFormaSaveButton(content);
+      return;
+    }
+    if (!DB || typeof DB.getNote !== "function") {
+      refreshFormaSaveButton(content);
+      return;
+    }
+    DB.getNote(date, ex).then(function (text) {
+      if (!content || !content.isConnected) return;
+      if (String(state.ui.trainingDate || "") !== date || String(state.ui.exerciseValue || "") !== ex) return;
+      var stored = String(text || "");
+      formaNoteDraft.stored = stored;
+      formaNoteDraft.hydrated = true;
+      if (!formaNoteDraft.userEdited) {
+        formaNoteDraft.text = stored;
+        var input = content.querySelector("[data-btca-forma-note-input]");
+        if (input && document.activeElement !== input) input.value = stored;
+      }
+      refreshFormaSaveButton(content);
+    }).catch(function () {
+      refreshFormaSaveButton(content);
+    });
+  }
+
+  function wireFormaNote(content) {
+    var input = content.querySelector("[data-btca-forma-note-input]");
+    var mic = content.querySelector("[data-btca-forma-note-mic]");
+    if (input) {
+      input.addEventListener("input", function () {
+        formaNoteDraft.text = String(input.value || "");
+        formaNoteDraft.userEdited = true;
+        refreshFormaSaveButton(content);
+      });
+    }
+    if (mic) {
+      mic.addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+      });
+      mic.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!input) return;
+        if (formaNoteVoiceBusy || (window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
+          stopFormaNoteVoice(content);
+          return;
+        }
+        formaNoteVoiceBase = String(input.value || "");
+        if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.start !== "function") return;
+        formaNoteVoiceBusy = true;
+        syncFormaNoteMic(content);
+        window.BTCA_VOICE.start({
+          onPartial: function (text) {
+            if (!input.isConnected) return;
+            applyFormaNoteVoiceText(content, text);
+          },
+          onSilence: function () {
+            if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
+            stopFormaNoteVoice(content);
+          }
+        }).then(function () {
+          formaNoteVoiceBusy = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening());
+          syncFormaNoteMic(content);
+        }).catch(function () {
+          formaNoteVoiceBusy = false;
+          syncFormaNoteMic(content);
+        });
+      });
+    }
+    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.preload === "function") {
+      window.BTCA_VOICE.preload();
+    }
+    syncFormaNoteMic(content);
+    hydrateFormaNote(content);
+  }
+
   function renderFormaTab(content) {
+    captureFormaNoteDraft(content);
+    resetFormaNoteDraftIfContextChanged();
+    cancelFormaNoteVoice();
     formaOkFocusState.task = null;
     var forma = computeFormaRows();
     state.formaFlags.invalidData = !forma.allActiveOkAreEmptyOrValid;
@@ -2912,7 +3156,9 @@
           '<div class="btca-l1-table-cell btca-l1-col--pct"><span class="btca-l1-td' +
           (!row.active ? " btca-l1-td--muted" : "") + '">' + escapeHtml(row.pct) + "</span></div></div>";
       }).join("") +
-      "</div></div></div></div></div></div>";
+      "</div></div></div></div>" +
+      formaNotePanelHtml() +
+      "</div></div>";
 
     content.querySelector("[data-btca-forma-date]").addEventListener("click", function () {
       openDateInput(state.ui.trainingDate, function (iso) {
@@ -2961,7 +3207,8 @@
     }
     mountFormaOkCells(content, forma);
     wireFormaOkInputs(content);
-    syncFormaSaveButton(content, forma.canSave);
+    wireFormaNote(content);
+    refreshFormaSaveButton(content);
     wireFormaSaveOnContent(content);
   }
 
@@ -3021,48 +3268,43 @@
     }
     blurActiveField();
     var forma = computeFormaRows();
-    if (!forma.canSave) {
-      state.formaFlags.statusOverride = {
-        text: forma.allActiveOkAreEmptyOrValid ? "Введите данные" : "Некорректные данные",
-        tone: "error",
-      };
-      renderTitleBar();
-      return;
+    function finishSaveCycle() {
+      clearFormaSaveWatchdog();
+      formaSaveInFlight = false;
     }
-    formaSaveInFlight = true;
-    armFormaSaveWatchdog();
-    state.formaFlags.statusOverride = { text: "Сохранение…", tone: "active" };
-    renderTitleBar();
-    var rows = buildFormaSaveRows();
-    var savePromise = DB.flushUiState ? DB.flushUiState() : Promise.resolve();
-    savePromise.then(function () {
-      return DB.saveCluster({
-        date: state.ui.trainingDate,
-        exercise: state.ui.exerciseValue,
-        rows: rows,
-      });
-    }).then(function (res) {
-      if (!res || !res.ok) {
-        state.formaFlags.statusOverride = { text: "Ошибка записи", tone: "error" };
-        renderTitleBar();
-        return;
+    function resolveNoteText() {
+      if (formaNoteDraft.hydrated || formaNoteDraft.userEdited) {
+        formaNoteDraft.text = readFormaNoteInput(content);
+        return Promise.resolve(normalizeFormaNoteText(formaNoteDraft.text));
       }
-      state.ui.taskOk = {};
-      state.ui.baza.periodFrom = state.ui.trainingDate;
-      state.ui.baza.periodTo = state.ui.trainingDate;
-      state.ui.baza.exercise = state.ui.exerciseValue;
-      state.ui.baza.task = "all";
-      state.ui.baza.dataSource = "own";
-      applyUiPatch({
-        taskOk: {},
-        baza: {
-          periodFrom: state.ui.trainingDate,
-          periodTo: state.ui.trainingDate,
-          exercise: state.ui.exerciseValue,
-          task: "all",
-          dataSource: "own",
-        },
+      if (!DB || typeof DB.getNote !== "function") {
+        return Promise.resolve(normalizeFormaNoteText(readFormaNoteInput(content)));
+      }
+      return DB.getNote(state.ui.trainingDate, state.ui.exerciseValue).then(function (text) {
+        var stored = String(text || "");
+        formaNoteDraft.stored = stored;
+        formaNoteDraft.hydrated = true;
+        if (!formaNoteDraft.userEdited) {
+          formaNoteDraft.text = stored;
+          var input = content && content.querySelector("[data-btca-forma-note-input]");
+          if (input) input.value = stored;
+        }
+        return normalizeFormaNoteText(readFormaNoteInput(content));
       });
+    }
+    var noteText = "";
+    function markSavedNote() {
+      formaNoteDraft.stored = noteText;
+      formaNoteDraft.text = noteText;
+      formaNoteDraft.hydrated = true;
+      formaNoteDraft.userEdited = false;
+    }
+    function showSaveError() {
+      state.formaFlags.statusOverride = { text: "Ошибка записи", tone: "error" };
+      renderTitleBar();
+    }
+    function showSavedAndRefresh() {
+      markSavedNote();
       state.formaFlags.suppressExerciseActive = true;
       state.formaFlags.statusOverride = { text: "Данные записаны!", tone: "active" };
       window.setTimeout(function () {
@@ -3074,13 +3316,89 @@
         renderActiveTab();
         renderTitleBar();
       });
-    }).catch(function () {
-      state.formaFlags.statusOverride = { text: "Ошибка записи", tone: "error" };
-      renderTitleBar();
+    }
+    if (!forma.canSave) {
+      if (!forma.allActiveOkAreEmptyOrValid) {
+        state.formaFlags.statusOverride = { text: "Некорректные данные", tone: "error" };
+        renderTitleBar();
+        return;
+      }
+      if (!DB || typeof DB.hasOwnCluster !== "function") {
+        state.formaFlags.statusOverride = { text: "Введите данные", tone: "error" };
+        renderTitleBar();
+        return;
+      }
+      formaSaveInFlight = true;
+      armFormaSaveWatchdog();
+      resolveNoteText().then(function (resolved) {
+        noteText = resolved;
+        return DB.hasOwnCluster(state.ui.trainingDate, state.ui.exerciseValue);
+      }).then(function (has) {
+        if (!has) {
+          state.formaFlags.statusOverride = { text: "Введите данные", tone: "error" };
+          renderTitleBar();
+          return;
+        }
+        state.formaFlags.statusOverride = { text: "Сохранение…", tone: "active" };
+        renderTitleBar();
+        return DB.saveNote(state.ui.trainingDate, state.ui.exerciseValue, noteText).then(function (res) {
+          if (!res || !res.ok) {
+            showSaveError();
+            return;
+          }
+          showSavedAndRefresh();
+        });
+      }).catch(function () {
+        showSaveError();
+      }).then(finishSaveCycle);
+      return;
+    }
+    formaSaveInFlight = true;
+    armFormaSaveWatchdog();
+    state.formaFlags.statusOverride = { text: "Сохранение…", tone: "active" };
+    renderTitleBar();
+    var rows = buildFormaSaveRows();
+    var savePromise = DB.flushUiState ? DB.flushUiState() : Promise.resolve();
+    resolveNoteText().then(function (resolved) {
+      noteText = resolved;
+      return savePromise;
     }).then(function () {
-      clearFormaSaveWatchdog();
-      formaSaveInFlight = false;
-    });
+      return DB.saveCluster({
+        date: state.ui.trainingDate,
+        exercise: state.ui.exerciseValue,
+        rows: rows,
+      });
+    }).then(function (res) {
+      if (!res || !res.ok) {
+        showSaveError();
+        return;
+      }
+      return DB.saveNote(state.ui.trainingDate, state.ui.exerciseValue, noteText).then(function (noteRes) {
+        if (!noteRes || !noteRes.ok) {
+          showSaveError();
+          return;
+        }
+        state.ui.taskOk = {};
+        state.ui.baza.periodFrom = state.ui.trainingDate;
+        state.ui.baza.periodTo = state.ui.trainingDate;
+        state.ui.baza.exercise = state.ui.exerciseValue;
+        state.ui.baza.task = "all";
+        state.ui.baza.dataSource = "own";
+        applyUiPatch({
+          taskOk: {},
+          baza: {
+            periodFrom: state.ui.trainingDate,
+            periodTo: state.ui.trainingDate,
+            exercise: state.ui.exerciseValue,
+            task: "all",
+            dataSource: "own",
+          },
+        });
+        showSavedAndRefresh();
+      });
+    }).catch(function () {
+      showSaveError();
+    }).then(finishSaveCycle);
   }
 
   function refreshBazaStats() {
@@ -4162,15 +4480,49 @@
     state.root.appendChild(overlay);
     var bodyEl = overlay.querySelector(".btca-l1-baza-table-body");
     function closeTable() {
+      if (overlay.querySelector("[data-btca-baza-note-layer]")) {
+        closeBazaNoteViewer(overlay);
+        return;
+      }
       setBazaTableLandscape(false);
       overlay.remove();
     }
     overlay.querySelector("[data-btca-overlay-close]").addEventListener("click", closeTable);
     bindBackGestures(overlay, closeTable);
+    overlay.addEventListener("click", function (event) {
+      var clip = event.target.closest("[data-btca-baza-note]");
+      if (clip && overlay.contains(clip)) {
+        event.preventDefault();
+        event.stopPropagation();
+        openBazaNoteViewer(overlay, clip.getAttribute("data-btca-baza-note") || "");
+        return;
+      }
+      if (event.target.closest("[data-btca-baza-note-close]")) {
+        closeBazaNoteViewer(overlay);
+      }
+    });
     loadBazaTableDisplayItems(baza, fullDb).then(function (items) {
       if (!bodyEl || !overlay.isConnected) return;
       bodyEl.innerHTML = items.length ? renderBazaTableItemsHtml(items) : "";
     });
+  }
+
+  function closeBazaNoteViewer(overlay) {
+    var layer = overlay && overlay.querySelector("[data-btca-baza-note-layer]");
+    if (layer) layer.remove();
+  }
+
+  function openBazaNoteViewer(overlay, text) {
+    if (!overlay) return;
+    closeBazaNoteViewer(overlay);
+    var layer = document.createElement("div");
+    layer.className = "btca-l1-baza-note-layer";
+    layer.setAttribute("data-btca-baza-note-layer", "");
+    layer.innerHTML =
+      '<button type="button" class="btca-l1-baza-note-backdrop" data-btca-baza-note-close aria-label="Закрыть"></button>' +
+      '<div class="btca-l1-baza-note-dialog" role="dialog" aria-label="Примечание">' +
+      '<div class="btca-l1-baza-note-dialog__text">' + escapeHtml(text) + "</div></div>";
+    overlay.appendChild(layer);
   }
 
   /**
@@ -5256,6 +5608,7 @@
   function renderActiveTab() {
     var content = state.root && state.root.querySelector("[data-btca-level3-content]");
     if (!content) return;
+    if (state.ui.tab !== "forma") cancelFormaNoteVoice();
     if (state.ui.tab === "forma") renderFormaTab(content);
     else if (state.ui.tab === "baza") renderBazaTab(content);
     else if (state.ui.tab === "nav") renderNavTab(content);

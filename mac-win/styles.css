@@ -1769,7 +1769,7 @@ body.is-baza-screenshot-freeze {
   height: 32px;
   min-height: 32px;
   max-height: 32px;
-  padding: 0 40px 0 12px;
+  padding: 0 44px 0 12px;
   border: 1px solid #ffffff;
   border-radius: 10px;
   font: 400 13px/1.2 var(--font);
@@ -1800,34 +1800,47 @@ body.is-baza-screenshot-freeze {
   font-weight: 400;
 }
 
-.polez-catalog-search-clear {
+.polez-catalog-search-mic {
   position: absolute;
-  right: 6px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 0;
+  border: 2px solid transparent;
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
 }
 
-.polez-catalog-search-clear img {
+.polez-catalog-search-mic img {
   display: block;
-  width: 17px;
-  height: 17px;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
   pointer-events: none;
   user-select: none;
 }
 
-.polez-catalog-search-clear:active {
+.polez-catalog-search-mic:focus,
+.polez-catalog-search-mic:focus-visible {
+  outline: none;
+}
+
+.polez-catalog-search-mic:active {
   opacity: 0.75;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .polez-catalog-search-mic.is-ready:hover {
+    border-color: rgba(211, 20, 114, 0.88);
+  }
 }
 
 /* «Найти»: высота/типографика как у «Записать» (.btn-save-forma, 32px) */

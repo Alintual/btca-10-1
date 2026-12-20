@@ -2468,7 +2468,9 @@ function wireNavExerciseLikePicker(btn, menu, getOptions, getSelectedKey, onSele
   /** @type {HTMLInputElement|null} */
   let searchInput = null;
   /** @type {HTMLButtonElement|null} */
-  let searchClearBtn = null;
+  let searchMicBtn = null;
+  let voiceBusy = false;
+  let syncSearchMicIcon = () => {};
   /** @type {HTMLButtonElement|null} */
   let searchGoBtn = null;
   /** @type {ReturnType<typeof setTimeout>|null} */
@@ -2523,26 +2525,17 @@ function wireNavExerciseLikePicker(btn, menu, getOptions, getSelectedKey, onSele
       const field = document.createElement("div");
       field.className = "polez-catalog-search-field";
       field.appendChild(searchInput);
-      searchClearBtn = document.createElement("button");
-      searchClearBtn.type = "button";
-      searchClearBtn.className = "polez-catalog-search-clear";
-      searchClearBtn.setAttribute("aria-label", "Стереть");
-      searchClearBtn.title = "Стереть";
-      const clearImg = document.createElement("img");
-      clearImg.alt = "";
-      clearImg.draggable = false;
-      clearImg.dataset.btcaRel = "assets/branding/clear.png";
-      void (async () => {
-        try {
-          const u = await window.bisa.getSharedAssetUrl("assets/branding/clear.png");
-          if (u) clearImg.src = u;
-          else clearImg.src = "assets/branding/clear.png";
-        } catch {
-          clearImg.src = "assets/branding/clear.png";
-        }
-      })();
-      searchClearBtn.appendChild(clearImg);
-      field.appendChild(searchClearBtn);
+      searchMicBtn = document.createElement("button");
+      searchMicBtn.type = "button";
+      searchMicBtn.className = "polez-catalog-search-mic";
+      searchMicBtn.setAttribute("aria-label", "Голосовой ввод");
+      searchMicBtn.title = "Голосовой ввод";
+      const micImg = document.createElement("img");
+      micImg.alt = "";
+      micImg.draggable = false;
+      micImg.dataset.btcaRel = "assets/branding/micr_0_.png";
+      searchMicBtn.appendChild(micImg);
+      field.appendChild(searchMicBtn);
       searchWrap.appendChild(field);
 
       searchGoBtn = document.createElement("button");
@@ -2652,6 +2645,10 @@ function wireNavExerciseLikePicker(btn, menu, getOptions, getSelectedKey, onSele
   };
 
   const closeMenu = () => {
+    if (catalogUi && window.BTCA_VOICE && typeof window.BTCA_VOICE.cancel === "function") {
+      window.BTCA_VOICE.cancel();
+    }
+    voiceBusy = false;
     menu.hidden = true;
     btn.setAttribute("aria-expanded", "false");
     menu.tabIndex = -1;
@@ -2878,6 +2875,7 @@ function wireNavExerciseLikePicker(btn, menu, getOptions, getSelectedKey, onSele
     menu.tabIndex = 0;
     if (searchInput) searchInput.focus({ preventScroll: true });
     else menu.focus({ preventScroll: true });
+    if (catalogUi) syncSearchMicIcon();
     setKeyboardNav(false);
     syncAppPickerBackdrop();
     requestAnimationFrame(() => {
@@ -2901,10 +2899,95 @@ function wireNavExerciseLikePicker(btn, menu, getOptions, getSelectedKey, onSele
       e.stopPropagation();
       applyCatalogSearch();
     });
-    searchClearBtn?.addEventListener("click", (e) => {
+    const micIconUrl = async (rel) => {
+      try {
+        const u = await window.bisa.getSharedAssetUrl(rel);
+        if (u) return u;
+      } catch {
+        /* ignore */
+      }
+      return rel;
+    };
+    syncSearchMicIcon = () => {
+      if (!searchMicBtn) return;
+      const img = searchMicBtn.querySelector("img");
+      const listening = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening()) || voiceBusy;
+      const fieldActive = Boolean(searchInput && document.activeElement === searchInput);
+      const icon = listening
+        ? "assets/branding/micr_3_.png"
+        : fieldActive
+          ? "assets/branding/micr_1_.png"
+          : "assets/branding/micr_0_.png";
+      if (img) {
+        img.dataset.btcaRel = icon;
+        void micIconUrl(icon).then((u) => {
+          if (img.dataset.btcaRel === icon) img.src = u;
+        });
+      }
+      searchMicBtn.classList.toggle("is-ready", !listening && fieldActive);
+      searchMicBtn.classList.toggle("is-listening", listening);
+      searchMicBtn.setAttribute("aria-pressed", listening ? "true" : "false");
+    };
+    const finishVoiceSearch = (rawText) => {
+      voiceBusy = false;
+      if (!searchInput || !searchInput.isConnected || menu.hidden) {
+        syncSearchMicIcon();
+        return;
+      }
+      let phrase = String(rawText || "").trim();
+      if (window.BTCA_VOICE && typeof window.BTCA_VOICE.normalizeSearchPhrase === "function") {
+        phrase = window.BTCA_VOICE.normalizeSearchPhrase(phrase);
+      }
+      if (phrase) {
+        clearEmptyFlash();
+        searchInput.value = phrase;
+      }
+      syncSearchMicIcon();
+      if (phrase) applyCatalogSearch();
+      else {
+        try {
+          searchInput.focus({ preventScroll: true });
+        } catch {
+          /* ignore */
+        }
+        syncSearchMicIcon();
+      }
+    };
+    const stopVoiceAndSearch = () => {
+      if (!voiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
+      voiceBusy = true;
+      if (!window.BTCA_VOICE) {
+        voiceBusy = false;
+        syncSearchMicIcon();
+        return;
+      }
+      window.BTCA_VOICE.stop().then((text) => {
+        finishVoiceSearch(text);
+      }).catch(() => {
+        voiceBusy = false;
+        syncSearchMicIcon();
+      });
+    };
+    searchMicBtn?.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+    });
+    searchMicBtn?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (!searchInput) return;
+      if (voiceBusy || (window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
+        stopVoiceAndSearch();
+        return;
+      }
+      if (document.activeElement !== searchInput) {
+        try {
+          searchInput.focus({ preventScroll: true });
+        } catch {
+          /* ignore */
+        }
+        syncSearchMicIcon();
+        return;
+      }
       clearEmptyFlash();
       searchInput.value = "";
       searchQuery = "";
@@ -2913,12 +2996,45 @@ function wireNavExerciseLikePicker(btn, menu, getOptions, getSelectedKey, onSele
       scrollHost().scrollTop = 0;
       setActiveIndex(0, { scrollIntoView: false });
       updateCatalogScrollNav();
-      try {
-        searchInput.focus({ preventScroll: true });
-      } catch {
-        /* ignore */
-      }
+      if (!window.BTCA_VOICE) return;
+      voiceBusy = true;
+      syncSearchMicIcon();
+      window.BTCA_VOICE.start({
+        onPartial: (text) => {
+          if (!searchInput || !searchInput.isConnected || menu.hidden) return;
+          let shown = String(text || "").trim();
+          if (window.BTCA_VOICE && typeof window.BTCA_VOICE.normalizeSearchPhrase === "function") {
+            shown = window.BTCA_VOICE.normalizeSearchPhrase(shown);
+          }
+          if (!shown) return;
+          clearEmptyFlash();
+          searchInput.value = shown;
+        },
+        onSilence: () => {
+          if (!voiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
+          stopVoiceAndSearch();
+        },
+      }).then(() => {
+        voiceBusy = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening());
+        syncSearchMicIcon();
+      }).catch(() => {
+        voiceBusy = false;
+        syncSearchMicIcon();
+        try {
+          searchInput.focus({ preventScroll: true });
+        } catch {
+          /* ignore */
+        }
+      });
     });
+    searchInput?.addEventListener("focus", () => syncSearchMicIcon());
+    searchInput?.addEventListener("blur", () => {
+      window.setTimeout(() => syncSearchMicIcon(), 0);
+    });
+    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.preload === "function") {
+      window.BTCA_VOICE.preload();
+    }
+    syncSearchMicIcon();
     searchInput?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();

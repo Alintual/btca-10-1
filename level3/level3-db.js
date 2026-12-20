@@ -2,7 +2,7 @@
   "use strict";
 
   var DB_NAME = "btca10_level3_web";
-  var DB_VERSION = 2;
+  var DB_VERSION = 3;
   var KV_UI_KEY = "level3_ui_state_v1";
   var KV_USER_FILE_ID = "baza_file_identifier_user_l2_v1";
   var KV_IMPORT_FILE_ID = "baza_import_file_identifier_l2_v1";
@@ -46,6 +46,11 @@
         }
         if (!db.objectStoreNames.contains("kv")) {
           db.createObjectStore("kv", { keyPath: "key" });
+        }
+        if (!db.objectStoreNames.contains("notes")) {
+          var notes = db.createObjectStore("notes", { keyPath: ["date", "exercise"] });
+          notes.createIndex("byDate", "date", { unique: false });
+          notes.createIndex("byExercise", "exercise", { unique: false });
         }
       };
       request.onsuccess = function () {
@@ -634,6 +639,87 @@
         cursor.continue();
       };
       req.onerror = function () { fail(req.error); };
+    }).then(function (res) {
+      if (!res || !res.ok) return res;
+      return deleteNotesWithoutResults().then(function () { return res; });
+    }).catch(function () { return { ok: false }; });
+  }
+
+  function getNote(date, exercise) {
+    var d = String(date || "").trim();
+    var ex = String(exercise || "").trim();
+    if (!d || !ex) return Promise.resolve("");
+    return runTx(["notes"], "readonly", function (transaction, finish, fail) {
+      var req = transaction.objectStore("notes").get([d, ex]);
+      req.onsuccess = function () {
+        var row = req.result;
+        finish(row && row.text ? String(row.text) : "");
+      };
+      req.onerror = function () { fail(req.error); };
+    }).catch(function () { return ""; });
+  }
+
+  function saveNote(date, exercise, text) {
+    var d = String(date || "").trim();
+    var ex = String(exercise || "").trim();
+    var note = String(text || "").replace(/\s+$/g, "").replace(/^\s+/g, "");
+    if (!d || !ex) return Promise.resolve({ ok: false, error: "missing_fields" });
+    return runTx(["notes"], "readwrite", function (transaction, finish, fail) {
+      var store = transaction.objectStore("notes");
+      if (!note) {
+        var del = store.delete([d, ex]);
+        del.onsuccess = function () { finish({ ok: true }); };
+        del.onerror = function () { fail(del.error); };
+        return;
+      }
+      var put = store.put({ date: d, exercise: ex, text: note });
+      put.onsuccess = function () { finish({ ok: true }); };
+      put.onerror = function () { fail(put.error); };
+    }).catch(function () { return { ok: false, error: "db_error" }; });
+  }
+
+  function listNotes() {
+    return readAllRows("notes").catch(function () { return []; });
+  }
+
+  function hasOwnCluster(date, exercise) {
+    var d = String(date || "").trim();
+    var ex = String(exercise || "").trim();
+    if (!d || !ex) return Promise.resolve(false);
+    return runTx(["results"], "readonly", function (transaction, finish, fail) {
+      var req = transaction.objectStore("results").openCursor();
+      req.onsuccess = function () {
+        var cursor = req.result;
+        if (!cursor) {
+          finish(false);
+          return;
+        }
+        var row = cursor.value;
+        if (row.date === d && row.exercise === ex) {
+          finish(true);
+          return;
+        }
+        cursor.continue();
+      };
+      req.onerror = function () { fail(req.error); };
+    }).catch(function () { return false; });
+  }
+
+  function deleteNotesWithoutResults() {
+    return Promise.all([readAllRows("results"), readAllRows("notes")]).then(function (parts) {
+      var keep = {};
+      (parts[0] || []).forEach(function (row) {
+        keep[String(row.date || "") + "|" + String(row.exercise || "")] = true;
+      });
+      var drop = (parts[1] || []).filter(function (note) {
+        return !keep[String(note.date || "") + "|" + String(note.exercise || "")];
+      });
+      if (!drop.length) return { ok: true };
+      return runTx(["notes"], "readwrite", function (transaction, finish, fail) {
+        var store = transaction.objectStore("notes");
+        drop.forEach(function (note) { store.delete([note.date, note.exercise]); });
+        finish({ ok: true });
+      });
     }).catch(function () { return { ok: false }; });
   }
 
@@ -712,6 +798,9 @@
               });
               finish({ ok: true });
             };
+          }).then(function (res) {
+            if (!res || !res.ok) return res;
+            return deleteNotesWithoutResults().then(function () { return res; });
           });
         });
       })
@@ -915,6 +1004,12 @@
         req.onerror = function () { fail(req.error); };
       });
     }).then(function () {
+      return runTx(["notes"], "readwrite", function (transaction, finish, fail) {
+        var req = transaction.objectStore("notes").clear();
+        req.onsuccess = function () { finish(); };
+        req.onerror = function () { fail(req.error); };
+      });
+    }).then(function () {
       return clearBazaIdentifiersForNormalize();
     }).then(function () {
       return resetUiStateForNormalize();
@@ -932,6 +1027,10 @@
     getUiState: function () { return uiCache; },
     warmDb: warmDb,
     saveCluster: saveCluster,
+    getNote: getNote,
+    saveNote: saveNote,
+    listNotes: listNotes,
+    hasOwnCluster: hasOwnCluster,
     dbCapacity: dbCapacity,
     bazaQuery: bazaQuery,
     normalizeBazaPeriod: normalizeBazaPeriod,
