@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.263:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.263:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.264:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.264:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.223";
-  var LEVEL3_MODULE_VERSION = "10.1.223";
+  var LEVEL1_MODULE_VERSION = "10.1.224";
+  var LEVEL3_MODULE_VERSION = "10.1.224";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -128,9 +128,9 @@
     "branding/del.png",
     "branding/support.png",
     "branding/info.png",
-    "branding/micr_0.png",
-    "branding/micr_1.png",
-    "branding/micr_2.png",
+    "branding/micr_0_.png",
+    "branding/micr_1_.png",
+    "branding/micr_3_.png",
     "branding/generate.png",
     "branding/splash.gif",
     "branding/pir.png",
@@ -151,6 +151,7 @@
     "level3/level3-app.js?v=" + LEVEL3_MODULE_VERSION,
     "vendor/vosk/vosk.js",
     "voice/vosk-model-small-ru-0.22.tar.gz",
+    "voice/billiard-terms.json",
     "level3/data/forma_exercise_list.json",
     "level3/data/polezCatalog.json",
     "level3/data/polezLinks.json",

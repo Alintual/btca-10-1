@@ -2,9 +2,12 @@
   "use strict";
 
   var MODEL_REL = "voice/vosk-model-small-ru-0.22.tar.gz";
+  var TERMS_REL = "voice/billiard-terms.json";
   var VOSK_REL = "vendor/vosk/vosk.js";
   var modelPromise = null;
   var modelBlobUrl = "";
+  var termsPromise = null;
+  var termIndex = [];
   var active = null;
 
   var ONES = {
@@ -51,9 +54,121 @@
     });
   }
 
+  function normKey(text) {
+    return String(text || "")
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9+\s-]/g, " ")
+      .replace(/-/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function editDistance(a, b) {
+    var left = String(a || "");
+    var right = String(b || "");
+    if (left === right) return 0;
+    if (!left.length) return right.length;
+    if (!right.length) return left.length;
+    var prev = [];
+    var cur = [];
+    var i;
+    var j;
+    for (j = 0; j <= right.length; j += 1) prev[j] = j;
+    for (i = 1; i <= left.length; i += 1) {
+      cur[0] = i;
+      for (j = 1; j <= right.length; j += 1) {
+        var cost = left.charAt(i - 1) === right.charAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      var swap = prev;
+      prev = cur;
+      cur = swap;
+    }
+    return prev[right.length];
+  }
+
+  function maxDistance(alias) {
+    var len = alias.replace(/\s+/g, "").length;
+    if (len <= 4) return 0;
+    if (len <= 7) return 1;
+    if (len <= 12) return 2;
+    return 3;
+  }
+
+  function ensureTerms() {
+    if (termsPromise) return termsPromise;
+    termsPromise = fetch(assetUrl(TERMS_REL), { cache: "force-cache" }).then(function (response) {
+      if (!response || !response.ok) throw new Error("terms fetch");
+      return response.json();
+    }).then(function (data) {
+      var rows = data && Array.isArray(data.terms) ? data.terms : [];
+      termIndex = rows.map(function (row) {
+        var alias = String(row.alias || row.term || "").trim();
+        var term = String(row.term || alias).trim();
+        var key = normKey(alias);
+        return {
+          term: term,
+          alias: alias,
+          key: key,
+          compact: key.replace(/\s+/g, "")
+        };
+      }).filter(function (row) { return row.key; });
+      return termIndex;
+    }).catch(function () {
+      termIndex = [];
+      return termIndex;
+    });
+    return termsPromise;
+  }
+
+  function correctDictionaryPhrase(text) {
+    var phrase = String(text || "").replace(/\s+/g, " ").trim();
+    if (!phrase || !termIndex.length) return phrase;
+    var key = normKey(phrase);
+    var compact = key.replace(/\s+/g, "");
+    var i;
+    for (i = 0; i < termIndex.length; i += 1) {
+      if (termIndex[i].key === key || termIndex[i].compact === compact) return termIndex[i].term;
+    }
+    var best = null;
+    var bestDist = 99;
+    for (i = 0; i < termIndex.length; i += 1) {
+      var row = termIndex[i];
+      var limit = maxDistance(row.key);
+      if (!limit) continue;
+      var dist = Math.min(editDistance(key, row.key), editDistance(compact, row.compact));
+      if (dist > 0 && dist <= limit && dist < bestDist) {
+        best = row;
+        bestDist = dist;
+      }
+    }
+    if (best && key.length >= 4) return best.term;
+
+    var words = key.split(" ").filter(Boolean);
+    if (words.length < 2) return phrase;
+    var changed = false;
+    var out = words.slice();
+    for (var span = Math.min(4, words.length); span >= 1; span -= 1) {
+      for (var start = 0; start <= out.length - span; start += 1) {
+        var chunk = out.slice(start, start + span).join(" ");
+        var fixed = correctDictionaryPhrase(chunk);
+        if (fixed && normKey(fixed) !== chunk && fixed !== chunk) {
+          out.splice(start, span, fixed);
+          changed = true;
+          start += 0;
+        }
+      }
+    }
+    return changed ? out.join(" ") : phrase;
+  }
+
   function ensureModel() {
     if (modelPromise) return modelPromise;
-    modelPromise = loadScript(assetUrl(VOSK_REL)).then(function () {
+    modelPromise = Promise.all([
+      loadScript(assetUrl(VOSK_REL)),
+      ensureTerms()
+    ]).then(function () {
       if (!window.Vosk || !window.Vosk.createModel) throw new Error("vosk api");
       return fetch(assetUrl(MODEL_REL), { cache: "force-cache" }).then(function (response) {
         if (!response || !response.ok) throw new Error("model fetch");
@@ -117,7 +232,8 @@
     var phrase = String(text || "").replace(/\s+/g, " ").trim();
     if (!phrase) return "";
     var asNumber = parseRussianNumber(phrase);
-    return asNumber || phrase;
+    if (asNumber) return asNumber;
+    return correctDictionaryPhrase(phrase);
   }
 
   function resultText(detail) {

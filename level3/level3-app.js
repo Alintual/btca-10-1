@@ -3,15 +3,15 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.223";
+  var VERSION = "10.1.224";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
   var BRANDING_INFO = "branding/info.png";
   var BRANDING_CLEAR = "branding/clear.png";
-  var BRANDING_MIC_IDLE = "branding/micr_0.png";
-  var BRANDING_MIC_READY = "branding/micr_1.png";
-  var BRANDING_MIC_LISTEN = "branding/micr_2.png";
+  var BRANDING_MIC_IDLE = "branding/micr_0_.png";
+  var BRANDING_MIC_READY = "branding/micr_1_.png";
+  var BRANDING_MIC_LISTEN = "branding/micr_3_.png";
   var BRANDING_GAL = "branding/gal.png";
   var TRAILING_SLOT_W = 112;
   var NAV_FILTER_ALL = "all";
@@ -2720,6 +2720,17 @@
             syncSearchMicIcon();
             return;
           }
+          clearEmptyFlash(searchInput);
+          searchInput.value = "";
+          if (typeof pickerOpts.onSearchChange === "function") pickerOpts.onSearchChange("");
+          liveOptions = typeof pickerOpts.getOptions === "function"
+            ? pickerOpts.getOptions("")
+            : liveOptions;
+          if (listEl) {
+            listEl.innerHTML = renderPickerOptionsHtml(liveOptions, current, pickerOpts);
+            scrollPickerToActive(listEl, liveOptions, current, rowHeight);
+            updatePickerScrollNav();
+          }
           if (!window.BTCA_VOICE) return;
           voiceBusy = true;
           syncSearchMicIcon();
@@ -2727,6 +2738,9 @@
             onPartial: function (text) {
               if (!searchInput.isConnected) return;
               var shown = String(text || "").trim();
+              if (window.BTCA_VOICE && typeof window.BTCA_VOICE.normalizeSearchPhrase === "function") {
+                shown = window.BTCA_VOICE.normalizeSearchPhrase(shown);
+              }
               if (!shown) return;
               clearEmptyFlash(searchInput);
               searchInput.value = shown;

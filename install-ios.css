@@ -3840,7 +3840,7 @@ body.btca-apple-comfort .btca-l1-ok-input {
   min-height: var(--btca-l1-field-h);
   max-height: var(--btca-l1-field-h);
   /* справа запас под clear.png на переднем плане */
-  padding: 0 44px 0 12px;
+  padding: 0 48px 0 12px;
   border: 1px solid #ffffff;
   border-radius: var(--btca-l1-radius);
   background: #1f4f5c;
@@ -3916,8 +3916,8 @@ body.btca-apple-comfort .btca-l1-ok-input {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: calc(30rem / 17);
-  height: calc(30rem / 17);
+  width: calc(34rem / 17);
+  height: calc(34rem / 17);
   margin: 0;
   padding: 0;
   border: 2px solid transparent;
@@ -3932,8 +3932,8 @@ body.btca-apple-comfort .btca-l1-ok-input {
 
 .btca-level1-picker__search-mic img {
   display: block;
-  width: calc(22rem / 17);
-  height: calc(22rem / 17);
+  width: calc(26rem / 17);
+  height: calc(26rem / 17);
   object-fit: contain;
   pointer-events: none;
   user-select: none;
