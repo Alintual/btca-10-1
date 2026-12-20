@@ -3,12 +3,15 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.222";
+  var VERSION = "10.1.223";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
   var BRANDING_INFO = "branding/info.png";
   var BRANDING_CLEAR = "branding/clear.png";
+  var BRANDING_MIC_IDLE = "branding/micr_0.png";
+  var BRANDING_MIC_READY = "branding/micr_1.png";
+  var BRANDING_MIC_LISTEN = "branding/micr_2.png";
   var BRANDING_GAL = "branding/gal.png";
   var TRAILING_SLOT_W = 112;
   var NAV_FILTER_ALL = "all";
@@ -2380,6 +2383,9 @@
   }
 
   function closePicker() {
+    if (window.BTCA_VOICE && window.BTCA_VOICE.isListening()) {
+      window.BTCA_VOICE.cancel();
+    }
     var layer = state.root && state.root.querySelector("[data-btca-level3-picker]");
     if (layer) layer.setAttribute("hidden", "hidden");
   }
@@ -2472,9 +2478,9 @@
         '<input type="search" class="btca-level1-picker__search-input" data-btca-picker-search' +
         ' placeholder="Ваш запрос..." value="' + escapeHtml(searchDraft) + '"' +
         ' enterkeyhint="search" autocomplete="off" spellcheck="false">' +
-        '<button type="button" class="btca-level1-picker__search-clear" data-btca-picker-search-clear' +
-        ' aria-label="Очистить поиск">' +
-        '<img src="' + escapeHtml(brandingUrl(BRANDING_CLEAR)) + '" alt="" draggable="false">' +
+        '<button type="button" class="btca-level1-picker__search-mic" data-btca-picker-search-mic' +
+        ' aria-label="Голосовой ввод">' +
+        '<img src="' + escapeHtml(brandingUrl(BRANDING_MIC_IDLE)) + '" alt="" draggable="false">' +
         "</button></div>" +
         '<button type="button" class="btca-level1-picker__search-btn" data-btca-picker-search-go>' +
         '<span class="btca-level1-picker__search-btn-icon" aria-hidden="true">🔎</span>' +
@@ -2634,26 +2640,62 @@
     if (pickerOpts.searchable) {
       var searchInput = layer.querySelector("[data-btca-picker-search]");
       var searchBtn = layer.querySelector("[data-btca-picker-search-go]");
-      var searchClearBtn = layer.querySelector("[data-btca-picker-search-clear]");
-      function clearPickerSearchPhrase() {
-        var input = layer.querySelector("[data-btca-picker-search]");
-        if (!input) return;
-        clearEmptyFlash(input);
-        input.value = "";
-        if (typeof pickerOpts.onSearchChange === "function") pickerOpts.onSearchChange("");
-        liveOptions = typeof pickerOpts.getOptions === "function"
-          ? pickerOpts.getOptions("")
-          : liveOptions;
-        if (listEl) {
-          listEl.innerHTML = renderPickerOptionsHtml(liveOptions, current, pickerOpts);
-          scrollPickerToActive(listEl, liveOptions, current, rowHeight);
-          updatePickerScrollNav();
-          window.setTimeout(updatePickerScrollNav, 0);
-        }
-        try {
-          input.focus();
-        } catch (e) { /* ignore */ }
+      var searchMicBtn = layer.querySelector("[data-btca-picker-search-mic]");
+      var voiceBusy = false;
+
+      function syncSearchMicIcon() {
+        if (!searchMicBtn) return;
+        var img = searchMicBtn.querySelector("img");
+        var listening = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening()) || voiceBusy;
+        var fieldActive = Boolean(searchInput && document.activeElement === searchInput);
+        var icon = BRANDING_MIC_IDLE;
+        if (listening) icon = BRANDING_MIC_LISTEN;
+        else if (fieldActive) icon = BRANDING_MIC_READY;
+        if (img) img.src = brandingUrl(icon);
+        searchMicBtn.classList.toggle("is-ready", !listening && fieldActive);
+        searchMicBtn.classList.toggle("is-listening", listening);
+        searchMicBtn.setAttribute("aria-pressed", listening ? "true" : "false");
       }
+
+      function finishVoiceSearch(rawText) {
+        voiceBusy = false;
+        var input = layer.querySelector("[data-btca-picker-search]");
+        if (!input || !input.isConnected) {
+          syncSearchMicIcon();
+          return;
+        }
+        var phrase = String(rawText || "").trim();
+        if (window.BTCA_VOICE && typeof window.BTCA_VOICE.normalizeSearchPhrase === "function") {
+          phrase = window.BTCA_VOICE.normalizeSearchPhrase(phrase);
+        }
+        if (phrase) {
+          clearEmptyFlash(input);
+          input.value = phrase;
+        }
+        syncSearchMicIcon();
+        if (phrase) applyPickerSearch();
+        else {
+          try { input.focus(); } catch (e) { /* ignore */ }
+          syncSearchMicIcon();
+        }
+      }
+
+      function stopVoiceAndSearch() {
+        if (!voiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
+        voiceBusy = true;
+        if (!window.BTCA_VOICE) {
+          voiceBusy = false;
+          syncSearchMicIcon();
+          return;
+        }
+        window.BTCA_VOICE.stop().then(function (text) {
+          finishVoiceSearch(text);
+        }).catch(function () {
+          voiceBusy = false;
+          syncSearchMicIcon();
+        });
+      }
+
       if (searchBtn) {
         searchBtn.addEventListener("click", function (event) {
           event.preventDefault();
@@ -2661,11 +2703,46 @@
           applyPickerSearch();
         });
       }
-      if (searchClearBtn) {
-        searchClearBtn.addEventListener("click", function (event) {
+      if (searchMicBtn) {
+        searchMicBtn.addEventListener("pointerdown", function (event) {
+          event.preventDefault();
+        });
+        searchMicBtn.addEventListener("click", function (event) {
           event.preventDefault();
           event.stopPropagation();
-          clearPickerSearchPhrase();
+          if (!searchInput) return;
+          if (voiceBusy || (window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
+            stopVoiceAndSearch();
+            return;
+          }
+          if (document.activeElement !== searchInput) {
+            try { searchInput.focus(); } catch (e) { /* ignore */ }
+            syncSearchMicIcon();
+            return;
+          }
+          if (!window.BTCA_VOICE) return;
+          voiceBusy = true;
+          syncSearchMicIcon();
+          window.BTCA_VOICE.start({
+            onPartial: function (text) {
+              if (!searchInput.isConnected) return;
+              var shown = String(text || "").trim();
+              if (!shown) return;
+              clearEmptyFlash(searchInput);
+              searchInput.value = shown;
+            },
+            onSilence: function () {
+              if (!voiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
+              stopVoiceAndSearch();
+            }
+          }).then(function () {
+            voiceBusy = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening());
+            syncSearchMicIcon();
+          }).catch(function () {
+            voiceBusy = false;
+            syncSearchMicIcon();
+            try { searchInput.focus(); } catch (e) { /* ignore */ }
+          });
         });
       }
       if (searchInput) {
@@ -2677,10 +2754,19 @@
         searchInput.addEventListener("click", function (event) {
           event.stopPropagation();
         });
+        searchInput.addEventListener("focus", syncSearchMicIcon);
+        searchInput.addEventListener("blur", function () {
+          window.setTimeout(syncSearchMicIcon, 0);
+        });
         setTimeout(function () {
           if (searchInput.isConnected) searchInput.focus();
+          syncSearchMicIcon();
         }, 0);
       }
+      if (window.BTCA_VOICE && typeof window.BTCA_VOICE.preload === "function") {
+        window.BTCA_VOICE.preload();
+      }
+      syncSearchMicIcon();
     }
 
     layer.onclick = function (event) {

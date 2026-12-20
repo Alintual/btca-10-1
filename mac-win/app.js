@@ -7189,19 +7189,7 @@ function buildResultsTable() {
 
   body.innerHTML = "";
 
-  // Row 1: mini spacer row
-  {
-    const tr = document.createElement("tr");
-    tr.className = "mini-row";
-    const td = document.createElement("td");
-    td.colSpan = 6; // 1.1:1.6 объединить
-    td.className = "mini-merged";
-    td.textContent = "";
-    tr.appendChild(td);
-    body.appendChild(tr);
-  }
-
-  // Row 2: Дата и Упражнение — отдельные ячейки 2.1 и 2.2 (без вертикальной границы между ними)
+  // Row 1: Дата и Упражнение — отдельные ячейки 2.1 и 2.2 (без вертикальной границы между ними)
   {
     const tr = document.createElement("tr");
     tr.className = "task-row row-ex-controls";

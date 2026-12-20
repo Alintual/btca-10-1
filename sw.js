@@ -1,4 +1,4 @@
-const CACHE_VERSION = "btca10-web-10.1.262";
+const CACHE_VERSION = "btca10-web-10.1.263";
 const APP_CACHE = `${CACHE_VERSION}:app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}:runtime`;
 const BASE_PATH = "/btca-10-1";
@@ -269,6 +269,25 @@ self.addEventListener("fetch", (event) => {
         });
       }, Promise.resolve(null));
     });
+  }
+
+  // Модель голоса: сначала кэш установки, иначе сеть без короткого обрыва.
+  if (path.indexOf(BASE_PATH + "/voice/") === 0) {
+    event.respondWith(
+      matchStaticInstall(event.request, path).then(function (hit) {
+        if (hit) return hit;
+        return caches.match(event.request, { ignoreSearch: true }).then(function (cached) {
+          if (cached) return cached;
+          return safeFetch(event.request).then(function (response) {
+            if (response && response.ok) putInCache(RUNTIME_CACHE, event.request, response);
+            return response;
+          });
+        });
+      }).catch(function () {
+        return new Response("", { status: 503, statusText: "Service Unavailable" });
+      })
+    );
+    return;
   }
 
   // Уровень 3 (как 8.1): сеть → runtime, иначе :static-install / caches.match.
