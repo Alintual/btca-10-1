@@ -1579,6 +1579,99 @@ body.is-training-level-2-accent .topbar {
   text-align: center;
 }
 
+.baza-confirm-message--pre {
+  white-space: pre-line;
+  text-align: left;
+}
+
+.baza-confirm-actions--export-choice {
+  justify-content: center;
+  gap: 18px;
+}
+
+.baza-export-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.baza-export-choice-btn--one {
+  color: #0b3d91;
+}
+
+.baza-export-choice-btn--two {
+  color: #2e7d32;
+}
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table td.w-ex {
+  position: relative;
+}
+
+.l2-pane[data-l2-pane="baza"] .baza-period-results-table td.baza-ex-has-note {
+  padding-right: 20px;
+}
+
+.baza-ex-label {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.baza-note-clip {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.baza-note-clip img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.baza-note-viewer-panel {
+  width: min(360px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 2px solid #ffffff;
+  background: #c5d9dc;
+}
+
+.baza-note-viewer-text {
+  margin: 0;
+  color: #111111;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.43;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
 .baza-confirm-message--err {
   color: #7c021c;
 }
@@ -3971,8 +4064,10 @@ body.is-training-level-1-accent .baza-down-btn:focus-visible {
 
 #mergedLeftArea {
   position: relative;
-  overflow: visible;
-  vertical-align: middle;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0;
+  height: 400px;
 }
 
 .baza-note-popup {
@@ -4048,24 +4143,89 @@ body.is-training-level-1-accent .baza-down-btn:focus-visible {
   border-left-color: #c4d9dc !important;
 }
 
-.baza-wrap {
+.merged-left-stack {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
+  min-height: 400px;
+  box-sizing: border-box;
+}
+
+.baza-wrap {
+  width: 100%;
+  height: 80px;
+  min-height: 80px;
+  max-height: 80px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 10px;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 4px 6px 2px;
+  box-sizing: border-box;
 }
 
 .baza-img {
-  /* −15% к прежним 50% */
-  width: 42.5%;
-  height: auto;
-  max-width: 42.5%;
-  max-height: 42.5%;
+  width: auto;
+  height: 46px;
+  max-width: 42%;
+  max-height: 46px;
   object-fit: contain;
+}
+
+.forma-note-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.forma-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0 0 4px;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.forma-note-clip {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.forma-note-input {
+  display: block;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: calc(100% - 12px);
+  min-height: 48px;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 4px 8px;
+  border: 1px solid #000000;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--gs-text);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+  resize: none;
+  overflow: auto;
+}
+
+.forma-note-input:focus {
+  outline: none;
 }
 
 .baza-caption {

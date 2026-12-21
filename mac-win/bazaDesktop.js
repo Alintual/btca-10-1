@@ -285,7 +285,15 @@
     document.body.classList.add("is-baza-dialog-open");
   }
 
-  const BAZA_OVERLAY_IDS = ["bazaIdentifierDialog", "bazaConfirmDialog", "bazaResultDialog"];
+  const BAZA_OVERLAY_IDS = [
+    "bazaIdentifierDialog",
+    "bazaConfirmDialog",
+    "bazaResultDialog",
+    "bazaExportChoiceDialog",
+    "bazaExportFilterDialog",
+    "bazaNoteViewer",
+  ];
+  let exportUserId = "";
 
   function isAnyBazaOverlayOpen() {
     return BAZA_OVERLAY_IDS.some((id) => document.getElementById(id)?.classList.contains("is-open"));
@@ -332,7 +340,7 @@
     if (bazaDialogBusy) return;
     if (!isAnyBazaOverlayOpen()) return;
     const t = ev.target;
-    if (t instanceof Element && t.closest(".baza-confirm-panel")) return;
+    if (t instanceof Element && (t.closest(".baza-confirm-panel") || t.closest(".baza-note-viewer-panel"))) return;
     closeAllBazaOverlays();
   }
 
@@ -350,7 +358,7 @@
 
   async function resolveConfirmDialogAssets() {
     const imgs = document.querySelectorAll(
-      "#bazaConfirmDialog img[data-btca-rel], #bazaIdentifierDialog img[data-btca-rel]",
+      "#bazaConfirmDialog img[data-btca-rel], #bazaIdentifierDialog img[data-btca-rel], #bazaExportChoiceDialog img[data-btca-rel], #bazaExportFilterDialog img[data-btca-rel]",
     );
     await Promise.all([...imgs].map((n) => (n instanceof HTMLImageElement ? resolveBtcaImg(n) : null)));
   }
@@ -408,7 +416,94 @@
     });
   }
 
+  function currentBazaExportFilters() {
+    const from = String(/** @type {HTMLInputElement|null} */ (document.getElementById("bazaPeriodFrom"))?.value ?? "").trim();
+    const to = String(/** @type {HTMLInputElement|null} */ (document.getElementById("bazaPeriodTo"))?.value ?? "").trim();
+    const sel = /** @type {HTMLSelectElement|null} */ (document.getElementById("bazaExerciseSelect"));
+    const exerciseRaw = String(sel?.value ?? "all").trim() || "all";
+    const exercise = exerciseRaw === BAZA_FOREIGN_DATA ? "all" : exerciseRaw;
+    const taskText = String(document.getElementById("bazaTaskBtn")?.textContent ?? "Все").trim();
+    const task = !taskText || taskText === "Все" || taskText === "---" ? "all" : taskText;
+    const exerciseFace = String(document.getElementById("bazaExerciseBtn")?.textContent ?? "").trim();
+    const exerciseLabel = exercise === "all" ? "Все" : exerciseFace || exercise;
+    return {
+      periodFrom: from,
+      periodTo: to,
+      exercise,
+      task,
+      exerciseLabel,
+      taskLabel: task === "all" ? "Все" : task,
+    };
+  }
+
+  function buildExportFilterConfirmMessage(opts) {
+    const fromLabel = formatBazaIsoAsDdMmYyyy(opts.periodFrom) || String(opts.periodFrom || "").trim() || "—";
+    const toLabel = formatBazaIsoAsDdMmYyyy(opts.periodTo) || String(opts.periodTo || "").trim() || "—";
+    const exerciseLabel = String(opts.exerciseLabel || opts.exercise || "Все").trim() || "Все";
+    const taskLabel = String(opts.taskLabel || opts.task || "Все").trim() || "Все";
+    return (
+      "Подтвердите экспорт данных по фильтрам:\n" +
+      "Период - от " +
+      fromLabel +
+      " до " +
+      toLabel +
+      ",\n" +
+      "Упражнение " +
+      exerciseLabel +
+      ",\n" +
+      "Задача " +
+      taskLabel +
+      "."
+    );
+  }
+
+  function openExportChoice(id) {
+    exportUserId = String(id || "").trim();
+    void resolveConfirmDialogAssets();
+    openOverlay("bazaExportChoiceDialog");
+  }
+
+  function openExportFilterConfirm() {
+    const msg = document.getElementById("bazaExportFilterMessage");
+    if (msg) msg.textContent = buildExportFilterConfirmMessage(currentBazaExportFilters());
+    closeOverlay("bazaExportChoiceDialog");
+    void resolveConfirmDialogAssets();
+    openOverlay("bazaExportFilterDialog");
+  }
+
+  async function runBazaExport(/** @type {"all"|"limit"} */ scope) {
+    if (bazaDialogBusy) return;
+    const id = exportUserId || fileIdentifier;
+    const v = validateIdentifierInput(id);
+    if (!v.ok) {
+      showBazaResult(v.error, "err");
+      return;
+    }
+    bazaDialogBusy = true;
+    closeOverlay("bazaExportChoiceDialog");
+    closeOverlay("bazaExportFilterDialog");
+    try {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const filters = scope === "limit" ? currentBazaExportFilters() : undefined;
+      const r = await window.bisa.dbBazaExport(deps.getDbLevelKey(), v.value, { scope, filters });
+      if (!r?.ok) {
+        if (r?.error !== "cancelled") showBazaResult("Сбой экспорта. Повторите позже.", "err");
+        return;
+      }
+      await refreshCombinedStats();
+      deps.onAfterDbChange();
+      applyMenuVisibility();
+      showBazaResult("Успех!", "ok");
+    } finally {
+      bazaDialogBusy = false;
+    }
+  }
+
   function openIdentifierDialog(/** @type {"export"|"import"|"overwrite"} */ mode) {
+    if (mode === "export" && fileIdentifier) {
+      openExportChoice(fileIdentifier);
+      return;
+    }
     const title = document.getElementById("bazaIdentifierDialogTitle");
     const input = /** @type {HTMLInputElement|null} */ (document.getElementById("bazaIdentifierInput"));
     const row = document.getElementById("bazaIdentifierInputRow");
@@ -767,16 +862,7 @@
       }
 
       if (mode === "export") {
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const r = await window.bisa.dbBazaExport(deps.getDbLevelKey(), id);
-        if (!r?.ok) {
-          if (r?.error !== "cancelled") showBazaResult("Сбой экспорта. Повторите позже.", "err");
-          return;
-        }
-        await refreshCombinedStats();
-        deps.onAfterDbChange();
-        applyMenuVisibility();
-        showBazaResult("Успех!", "ok");
+        openExportChoice(id);
         return;
       }
 
@@ -1309,7 +1395,8 @@
         }
         close();
         if (action === "export") {
-          openIdentifierDialog("export");
+          if (fileIdentifier) openExportChoice(fileIdentifier);
+          else openIdentifierDialog("export");
           return;
         }
         if (action === "importView") {
@@ -1482,7 +1569,28 @@
       closeOverlay("bazaConfirmDialog");
     });
 
-    for (const id of ["bazaIdentifierDialog", "bazaConfirmDialog", "bazaResultDialog"]) {
+    document.getElementById("bazaExportChoiceClose")?.addEventListener("click", () => {
+      if (bazaDialogBusy) return;
+      closeOverlay("bazaExportChoiceDialog");
+    });
+    document.getElementById("bazaExportChoiceOne")?.addEventListener("click", () => {
+      if (bazaDialogBusy) return;
+      openExportFilterConfirm();
+    });
+    document.getElementById("bazaExportChoiceTwo")?.addEventListener("click", () => {
+      if (bazaDialogBusy) return;
+      void runBazaExport("all");
+    });
+    document.getElementById("bazaExportFilterClose")?.addEventListener("click", () => {
+      if (bazaDialogBusy) return;
+      closeOverlay("bazaExportFilterDialog");
+    });
+    document.getElementById("bazaExportFilterOk")?.addEventListener("click", () => {
+      if (bazaDialogBusy) return;
+      void runBazaExport("limit");
+    });
+
+    for (const id of BAZA_OVERLAY_IDS) {
       document.getElementById(id)?.addEventListener("click", (e) => {
         if (bazaDialogBusy) return;
         if (e.target === e.currentTarget) closeOverlay(id);

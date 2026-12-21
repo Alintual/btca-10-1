@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.235";
+  var VERSION = "10.1.236";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -702,11 +702,7 @@
   var formaSaveInFlight = false;
   var formaNoteDraft = { date: "", exercise: "", text: "", stored: "", hydrated: false, userEdited: false };
   var formaNoteSaveSeq = 0;
-  var formaNoteVoiceBusy = false;
-  var formaNoteVoiceBase = "";
   var formaNoteFieldCleared = false;
-  var formaNoteVoiceTimer = null;
-  var formaNoteVoiceEndsAt = 0;
   var formaSaveWatchdog = null;
 
   function readTaskOkFromDom(content) {
@@ -2958,166 +2954,9 @@
       '<div class="btca-l1-forma-note__head">' +
       '<div class="btca-l1-forma-note__title">' +
       '<img class="btca-l1-forma-note__clip" src="' + escapeHtml(brandingUrl(BRANDING_CLIP)) + '" alt="" draggable="false">' +
-      "<span>Примечание</span></div>" +
-      '<div class="btca-l1-forma-note__mic-wrap">' +
-      '<span class="btca-l1-forma-note__timer" data-btca-forma-note-timer hidden aria-hidden="true"></span>' +
-      '<button type="button" class="btca-l1-forma-note__mic" data-btca-forma-note-mic aria-label="Голосовой ввод">' +
-      '<img src="' + escapeHtml(brandingUrl(BRANDING_MIC_READY)) + '" alt="" draggable="false">' +
-      "</button></div></div>" +
+      "<span>Примечание</span></div></div>" +
       '<textarea class="btca-l1-forma-note__input" data-btca-forma-note-input rows="2"' +
       ' autocomplete="off" spellcheck="false">' + escapeHtml(formaNoteDraft.text || "") + "</textarea></div>";
-  }
-
-  function clearFormaNoteVoiceTimer() {
-    if (formaNoteVoiceTimer) {
-      window.clearInterval(formaNoteVoiceTimer);
-      formaNoteVoiceTimer = null;
-    }
-    formaNoteVoiceEndsAt = 0;
-  }
-
-  function syncFormaNoteVoiceTimer(content) {
-    var timer = content && content.querySelector("[data-btca-forma-note-timer]");
-    if (!timer) return;
-    var listening = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening()) || formaNoteVoiceBusy;
-    if (!listening || !formaNoteVoiceEndsAt) {
-      timer.setAttribute("hidden", "hidden");
-      timer.setAttribute("aria-hidden", "true");
-      timer.textContent = "";
-      return;
-    }
-    var left = Math.max(1, Math.ceil((formaNoteVoiceEndsAt - Date.now()) / 1000));
-    if (formaNoteVoiceEndsAt - Date.now() <= 0) left = 1;
-    timer.textContent = String(left);
-    timer.removeAttribute("hidden");
-    timer.setAttribute("aria-hidden", "false");
-  }
-
-  function startFormaNoteVoiceTimer(content) {
-    clearFormaNoteVoiceTimer();
-    formaNoteVoiceEndsAt = Date.now() + 60000;
-    syncFormaNoteVoiceTimer(content);
-    formaNoteVoiceTimer = window.setInterval(function () {
-      if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
-        clearFormaNoteVoiceTimer();
-        syncFormaNoteVoiceTimer(content);
-        return;
-      }
-      if (Date.now() >= formaNoteVoiceEndsAt) {
-        syncFormaNoteVoiceTimer(content);
-        clearFormaNoteVoiceTimer();
-        return;
-      }
-      syncFormaNoteVoiceTimer(content);
-    }, 250);
-  }
-
-  function cancelFormaNoteVoice() {
-    formaNoteVoiceBusy = false;
-    clearFormaNoteVoiceTimer();
-    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.isListening === "function" && window.BTCA_VOICE.isListening()) {
-      window.BTCA_VOICE.cancel();
-    }
-  }
-
-  function syncFormaNoteMic(content) {
-    var btn = content && content.querySelector("[data-btca-forma-note-mic]");
-    if (!btn) return;
-    var img = btn.querySelector("img");
-    var listening = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening()) || formaNoteVoiceBusy;
-    if (img) img.src = brandingUrl(listening ? BRANDING_MIC_LISTEN : BRANDING_MIC_READY);
-    btn.classList.toggle("is-listening", listening);
-    btn.setAttribute("aria-pressed", listening ? "true" : "false");
-    if (!listening) clearFormaNoteVoiceTimer();
-    syncFormaNoteVoiceTimer(content);
-  }
-
-  function polishFormaNoteSpeech(text) {
-    var raw = String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
-    if (!raw) return "";
-    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.polishNoteText === "function") {
-      return window.BTCA_VOICE.polishNoteText(raw);
-    }
-    return raw;
-  }
-
-  function liveFormaNoteSpeech(text) {
-    var raw = String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
-    if (!raw) return "";
-    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.liveNoteText === "function") {
-      return window.BTCA_VOICE.liveNoteText(raw);
-    }
-    return raw;
-  }
-
-  function recordingFormaNoteSpeech(text) {
-    var raw = String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
-    if (!raw) return "";
-    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.recordingNoteText === "function") {
-      return window.BTCA_VOICE.recordingNoteText(raw);
-    }
-    return liveFormaNoteSpeech(raw);
-  }
-
-  function applyFormaNoteVoiceText(content, spoken, polish) {
-    var input = content && content.querySelector("[data-btca-forma-note-input]");
-    if (!input) return;
-    var piece = String(spoken || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
-    if (polish === "formatted") piece = piece;
-    else if (polish === "recording") piece = recordingFormaNoteSpeech(piece);
-    else if (polish) piece = polishFormaNoteSpeech(piece);
-    else piece = liveFormaNoteSpeech(piece);
-    var base = String(formaNoteVoiceBase || "");
-    var next = piece
-      ? (!base ? piece : (/\n$/.test(base) || /^\n/.test(piece) ? base.replace(/[^\S\n]+$/g, "") + piece : base.replace(/[^\S\n]+$/g, "") + " " + piece))
-      : base;
-    input.value = next;
-    formaNoteDraft.text = next;
-    formaNoteDraft.userEdited = true;
-    try { input.scrollTop = input.scrollHeight; } catch (e) { /* ignore */ }
-    refreshFormaSaveButton(content);
-  }
-
-  function refineFormaNoteSpeech(content, spoken) {
-    if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.refineNoteText !== "function") return;
-    var piece = String(spoken || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
-    if (!piece) return;
-    var base = String(formaNoteVoiceBase || "");
-    window.BTCA_VOICE.refineNoteText(piece).then(function (polished) {
-      var input = content && content.querySelector("[data-btca-forma-note-input]");
-      if (!input || !input.isConnected) return;
-      var current = String(input.value || "");
-      var expected = polishFormaNoteSpeech(piece);
-      var expectedFull = expected
-        ? (!base ? expected : (/\n$/.test(base) || /^\n/.test(expected) ? base.replace(/[^\S\n]+$/g, "") + expected : base.replace(/[^\S\n]+$/g, "") + " " + expected))
-        : base;
-      if (current !== expectedFull) return;
-      applyFormaNoteVoiceText(content, polished, "formatted");
-    }).catch(function () { /* локальная правка уже стоит */ });
-  }
-
-  function finishFormaNoteVoice(content, rawText) {
-    formaNoteVoiceBusy = false;
-    clearFormaNoteVoiceTimer();
-    applyFormaNoteVoiceText(content, rawText, true);
-    refineFormaNoteSpeech(content, rawText);
-    syncFormaNoteMic(content);
-  }
-
-  function stopFormaNoteVoice(content) {
-    if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
-    formaNoteVoiceBusy = true;
-    if (!window.BTCA_VOICE) {
-      formaNoteVoiceBusy = false;
-      syncFormaNoteMic(content);
-      return;
-    }
-    window.BTCA_VOICE.stop().then(function (text) {
-      finishFormaNoteVoice(content, text);
-    }).catch(function () {
-      formaNoteVoiceBusy = false;
-      syncFormaNoteMic(content);
-    });
   }
 
   function refreshFormaSaveButton(content) {
@@ -3181,7 +3020,6 @@
 
   function wireFormaNote(content) {
     var input = content.querySelector("[data-btca-forma-note-input]");
-    var mic = content.querySelector("[data-btca-forma-note-mic]");
     if (input) {
       input.addEventListener("input", function () {
         formaNoteFieldCleared = false;
@@ -3190,67 +3028,12 @@
         refreshFormaSaveButton(content);
       });
     }
-    if (mic) {
-      mic.addEventListener("pointerdown", function (event) {
-        event.preventDefault();
-      });
-      mic.addEventListener("click", function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!input) return;
-        if (formaNoteVoiceBusy || (window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
-          scrollFormaTableToBottom(content);
-          stopFormaNoteVoice(content);
-          return;
-        }
-        formaNoteVoiceBase = String(input.value || "");
-        scrollFormaTableToBottom(content);
-        try {
-          if (document.activeElement === input) input.blur();
-        } catch (e) { /* ignore */ }
-        if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.start !== "function") return;
-        formaNoteVoiceBusy = true;
-        startFormaNoteVoiceTimer(content);
-        syncFormaNoteMic(content);
-        window.BTCA_VOICE.start({
-          maxListenMs: 60000,
-          silenceMs: 0,
-          utterancePauseMs: 2000,
-          accumulate: true,
-          onPartial: function (text) {
-            if (!input.isConnected) return;
-            applyFormaNoteVoiceText(content, text, "recording");
-          },
-          onUtterancePause: function (text) {
-            if (!input.isConnected) return;
-            applyFormaNoteVoiceText(content, text, true);
-          },
-          onSilence: function () {
-            if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;
-            stopFormaNoteVoice(content);
-          }
-        }).then(function () {
-          formaNoteVoiceBusy = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening());
-          if (formaNoteVoiceBusy) startFormaNoteVoiceTimer(content);
-          syncFormaNoteMic(content);
-        }).catch(function () {
-          formaNoteVoiceBusy = false;
-          clearFormaNoteVoiceTimer();
-          syncFormaNoteMic(content);
-        });
-      });
-    }
-    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.preload === "function") {
-      window.BTCA_VOICE.preload();
-    }
-    syncFormaNoteMic(content);
     hydrateFormaNote(content);
   }
 
   function renderFormaTab(content) {
     captureFormaNoteDraft(content);
     resetFormaNoteDraftIfContextChanged();
-    cancelFormaNoteVoice();
     formaOkFocusState.task = null;
     var forma = computeFormaRows();
     state.formaFlags.invalidData = !forma.allActiveOkAreEmptyOrValid;
@@ -5893,7 +5676,6 @@
   function renderActiveTab() {
     var content = state.root && state.root.querySelector("[data-btca-level3-content]");
     if (!content) return;
-    if (state.ui.tab !== "forma") cancelFormaNoteVoice();
     if (state.ui.tab === "forma") renderFormaTab(content);
     else if (state.ui.tab === "baza") renderBazaTab(content);
     else if (state.ui.tab === "nav") renderNavTab(content);

@@ -575,6 +575,46 @@
     </div>
   </div>
 
+  <div id="bazaExportChoiceDialog" class="baza-confirm-overlay" aria-hidden="true">
+    <div class="baza-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="bazaExportChoiceMessage">
+      <p id="bazaExportChoiceMessage" class="baza-confirm-message baza-confirm-message--pre">Выберите вариант экспорта данных:
+1 - только данные согласно фильтрам Период, Упражнение и Задача.
+2 - все данные из БД.</p>
+      <div class="baza-confirm-actions baza-confirm-actions--export-choice">
+        <button type="button" id="bazaExportChoiceClose" class="baza-confirm-icon-btn baza-confirm-icon-btn--close"
+          title="Закрыть" aria-label="Закрыть">
+          <img src="" data-btca-rel="assets/branding/cross.png" alt="" decoding="async" />
+        </button>
+        <button type="button" id="bazaExportChoiceOne" class="baza-export-choice-btn baza-export-choice-btn--one"
+          aria-label="Вариант 1"> 1 </button>
+        <button type="button" id="bazaExportChoiceTwo" class="baza-export-choice-btn baza-export-choice-btn--two"
+          aria-label="Вариант 2"> 2 </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bazaExportFilterDialog" class="baza-confirm-overlay" aria-hidden="true">
+    <div class="baza-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="bazaExportFilterMessage">
+      <p id="bazaExportFilterMessage" class="baza-confirm-message baza-confirm-message--pre"></p>
+      <div class="baza-confirm-actions">
+        <button type="button" id="bazaExportFilterClose" class="baza-confirm-icon-btn baza-confirm-icon-btn--close"
+          title="Закрыть" aria-label="Закрыть">
+          <img src="" data-btca-rel="assets/branding/cross.png" alt="" decoding="async" />
+        </button>
+        <button type="button" id="bazaExportFilterOk" class="baza-confirm-icon-btn" title="Подтвердить"
+          aria-label="Подтвердить">
+          <img src="" data-btca-rel="assets/branding/gal.png" alt="" decoding="async" />
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bazaNoteViewer" class="baza-confirm-overlay" aria-hidden="true">
+    <div class="baza-note-viewer-panel" role="dialog" aria-label="Примечание">
+      <p id="bazaNoteViewerText" class="baza-note-viewer-text"></p>
+    </div>
+  </div>
+
   <div id="bazaResultDialog" class="baza-confirm-overlay baza-confirm-overlay--result" aria-hidden="true"
     aria-live="polite">
     <div class="baza-confirm-panel baza-confirm-panel--result" role="status">

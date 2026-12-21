@@ -15,7 +15,8 @@
     "date TEXT NOT NULL, exercise TEXT NOT NULL, task INTEGER NOT NULL, " +
     "req INTEGER, ok INTEGER, pct INTEGER, sets INTEGER, attempts TEXT, " +
     "PRIMARY KEY (date, exercise, task));" +
-    "CREATE TABLE app_kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);";
+    "CREATE TABLE app_kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);" +
+    "CREATE TABLE notes (date TEXT NOT NULL, exercise TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (date, exercise));";
 
   var sqlPromise = null;
 
@@ -265,6 +266,35 @@
     return "";
   }
 
+  function readNotesRows(db) {
+    var rows = [];
+    try {
+      var hasNotes = db.exec("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table' AND name='notes';");
+      var present =
+        hasNotes &&
+        hasNotes[0] &&
+        hasNotes[0].values &&
+        hasNotes[0].values[0] &&
+        Number(hasNotes[0].values[0][0]) > 0;
+      if (!present) return rows;
+      var stmt = db.prepare("SELECT date, exercise, text FROM notes");
+      while (stmt.step()) {
+        var cells = stmt.get();
+        var text = String(cells[2] || "").trim();
+        if (!cells[0] || !cells[1] || !text) continue;
+        rows.push({
+          date: String(cells[0]),
+          exercise: String(cells[1]),
+          text: text,
+        });
+      }
+      stmt.free();
+    } catch (_) {
+      return [];
+    }
+    return rows;
+  }
+
   function readResultsRows(db) {
     var rows = [];
     var stmt = db.prepare("SELECT date, exercise, task, req, ok, pct, sets, attempts FROM results");
@@ -361,6 +391,7 @@
           return {
             ok: true,
             rows: readResultsRows(db),
+            notes: readNotesRows(db),
             importId: importUserId,
           };
         } finally {
@@ -372,7 +403,7 @@
       });
   }
 
-  function exportOwnResultsBackup(rows, userIdentifier, level) {
+  function exportOwnResultsBackup(rows, userIdentifier, level, notes) {
     var levelNum = level === 2 ? 2 : 1;
     var systemId = buildSystemFileIdentifier(userIdentifier, levelNum);
     if (!systemId) return Promise.reject(new Error("export_failed"));
@@ -382,8 +413,10 @@
         db.run(SCHEMA_SQL);
         var insertSql =
           "INSERT INTO results(date, exercise, task, req, ok, pct, sets, attempts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        var keep = {};
         (rows || []).forEach(function (row) {
           if (!row || !row.date || !row.exercise || row.task == null) return;
+          keep[String(row.date) + "|" + String(row.exercise)] = true;
           db.run(insertSql, [
             String(row.date),
             String(row.exercise),
@@ -395,6 +428,17 @@
             row.attempts == null || row.attempts === ""
               ? null
               : (typeof row.attempts === "string" ? row.attempts : JSON.stringify(row.attempts || [])),
+          ]);
+        });
+        (notes || []).forEach(function (note) {
+          if (!note || !note.date || !note.exercise) return;
+          var text = String(note.text || "").trim();
+          if (!text) return;
+          if (!keep[String(note.date) + "|" + String(note.exercise)]) return;
+          db.run("INSERT INTO notes(date, exercise, text) VALUES (?, ?, ?)", [
+            String(note.date),
+            String(note.exercise),
+            text,
           ]);
         });
         db.run("INSERT OR REPLACE INTO app_kv (key, value) VALUES (?, ?)", [

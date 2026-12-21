@@ -717,6 +717,7 @@ function showScreen(name) {
       syncPolezCardsForTrainingLevel();
       /** @type {any} */ (globalThis).btcaRefreshPolezCatalogForTrainingLevel?.();
       refreshDerivedUi();
+      void hydrateFormaNote();
       schedulePersistUiState();
     })();
   } else if (name === "level1" || name === "level2") {
@@ -1428,6 +1429,92 @@ async function wireBrandingBazaIcons() {
   setSrc(/** @type {HTMLImageElement|null} */(document.querySelector("img.btn-save-forma__icon")));
   setSrc(/** @type {HTMLImageElement|null} */(document.querySelector("img.sheet-toolbar-baza-icon")));
   setSrc(/** @type {HTMLImageElement|null} */(document.querySelector("#mergedLeftArea img.baza-img")));
+  const clipRel = "assets/branding/clip.png";
+  let clipUrl = clipRel;
+  try {
+    clipUrl = (await window.bisa.getSharedAssetUrl(clipRel)) || clipRel;
+  } catch {
+    clipUrl = clipRel;
+  }
+  bazaNoteClipSrc = clipUrl;
+  document.querySelectorAll("img.forma-note-clip, img.baza-note-clip-img").forEach((el) => {
+    if (el instanceof HTMLImageElement) el.src = clipUrl;
+  });
+}
+
+let bazaNoteClipSrc = "assets/branding/clip.png";
+
+async function loadOwnBazaNoteMap() {
+  /** @type {Map<string, string>} */
+  const map = new Map();
+  if (typeof window.bisa?.dbListNotes !== "function") return map;
+  try {
+    const notes = await window.bisa.dbListNotes(getDbLevelKey());
+    for (const n of Array.isArray(notes) ? notes : []) {
+      const text = String(n?.text ?? "").trim();
+      if (!text) continue;
+      const date = String(n?.date ?? "").trim();
+      const ex = String(n?.exercise ?? "").trim();
+      if (!date || !ex) continue;
+      map.set(`${date}|${ex}`, text);
+      const canon = canonicalExerciseStorageKey(ex) || ex;
+      map.set(`${date}|${canon}`, text);
+    }
+  } catch {
+    /* ignore */
+  }
+  return map;
+}
+
+function bazaNoteTextForRow(/** @type {Map<string, string>} */ map, date, exercise) {
+  const d = String(date ?? "").trim();
+  const ex = String(exercise ?? "").trim();
+  if (!d || !ex) return "";
+  const canon = canonicalExerciseStorageKey(ex) || ex;
+  return map.get(`${d}|${canon}`) || map.get(`${d}|${ex}`) || "";
+}
+
+function bazaExerciseCellHtml(exLabel, noteText) {
+  if (!noteText) return `<td class="w-ex">${escapeHtml(exLabel)}</td>`;
+  return (
+    `<td class="w-ex baza-ex-has-note">` +
+    `<span class="baza-ex-label">${escapeHtml(exLabel)}</span>` +
+    `<button type="button" class="baza-note-clip" data-baza-note="${escapeHtml(noteText)}" aria-label="Примечание">` +
+    `<img class="baza-note-clip-img" src="${escapeHtml(bazaNoteClipSrc)}" alt="" decoding="async">` +
+    `</button></td>`
+  );
+}
+
+function openBazaNoteViewer(text) {
+  const dlg = document.getElementById("bazaNoteViewer");
+  const body = document.getElementById("bazaNoteViewerText");
+  if (!dlg || !body) return;
+  body.textContent = String(text ?? "");
+  dlg.classList.add("is-open");
+  dlg.setAttribute("aria-hidden", "false");
+}
+
+function closeBazaNoteViewer() {
+  const dlg = document.getElementById("bazaNoteViewer");
+  if (!dlg) return;
+  dlg.classList.remove("is-open");
+  dlg.setAttribute("aria-hidden", "true");
+}
+
+function wireBazaNoteViewer() {
+  const dlg = document.getElementById("bazaNoteViewer");
+  dlg?.addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeBazaNoteViewer();
+  });
+  document.getElementById("bazaPeriodResultsBody")?.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const btn = t.closest("[data-baza-note]");
+    if (!(btn instanceof HTMLElement)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openBazaNoteViewer(btn.getAttribute("data-baza-note") || "");
+  });
 }
 
 /** Подсказка в главном меню: жёлтое «Есть обновление…» только если remote > local. */
@@ -5146,15 +5233,16 @@ function wireBazaPane() {
       }
     }
 
-    renderRowsWithSections(sections);
+    await renderRowsWithSections(sections);
   };
 
   const renderSectionHeaderRow = (title) =>
     `<tr class="baza-table-section"><td colspan="7" class="baza-table-section__title">${escapeHtml(String(title ?? ""))}</td></tr>`;
 
   /** @param {{ title?: string, rows: any[] }[]} sections */
-  const renderRowsWithSections = (sections) => {
+  const renderRowsWithSections = async (sections) => {
     if (!(tbody instanceof HTMLElement)) return;
+    const noteMap = await loadOwnBazaNoteMap();
     /** @type {string[]} */
     const out = [];
     const secs = Array.isArray(sections) ? sections : [];
@@ -5177,7 +5265,9 @@ function wireBazaPane() {
     }
 
     let clusterExercise = "";
+    let clusterDate = "";
     for (const sec of secs) {
+      const ownSection = String(sec.title ?? "").includes("ТЕКУЩИЕ");
       if (sec.title) out.push(renderSectionHeaderRow(sec.title));
       const list = Array.isArray(sec.rows) ? sec.rows : [];
       for (const r of list) {
@@ -5201,6 +5291,7 @@ function wireBazaPane() {
         const d = dIso ? formatIsoDateAsDdMmYyyy(dIso) ?? dIso : "";
         const exRaw = String(r?.exercise ?? "");
         const ex = exRaw.trim() ? formatBazaExerciseCell(exRaw) : "";
+        if (dIso.trim()) clusterDate = dIso;
         if (ex.trim()) clusterExercise = exRaw;
         const task = r?.task == null ? "" : String(r.task);
         const req = formatBazaReqCell(clusterExercise, Number(r?.task ?? 0), r?.ok ?? null, r?.sets ?? null);
@@ -5211,10 +5302,12 @@ function wireBazaPane() {
         if (isClusterFirst) rowClasses.push("baza-cluster-first");
         if (r?.multiBold) rowClasses.push("baza-multi-summary");
         const trClass = rowClasses.length ? ` class="${rowClasses.join(" ")}"` : "";
+        const noteText =
+          ownSection && isClusterFirst ? bazaNoteTextForRow(noteMap, clusterDate, clusterExercise) : "";
         out.push(
           `<tr${trClass}>` +
           `<td class="w-date">${escapeHtml(d)}</td>` +
-          `<td class="w-ex">${escapeHtml(ex)}</td>` +
+          bazaExerciseCellHtml(ex, noteText) +
           `<td class="w-task">${escapeHtml(task)}</td>` +
           `<td class="w-req">${escapeHtml(req)}</td>` +
           `<td class="w-approach">${escapeHtml(formatBazaApproachCell(r))}</td>` +
@@ -5261,7 +5354,7 @@ function wireBazaPane() {
       }
     }
 
-    renderRowsWithSections(sections);
+    await renderRowsWithSections(sections);
   };
 
   /** @param {any[]} rows */
@@ -7472,6 +7565,8 @@ function buildResultsTable() {
       tdMerged.colSpan = 2;
       tdMerged.rowSpan = 10; // rows for tasks 3..12
       tdMerged.id = "mergedLeftArea";
+      const stack = document.createElement("div");
+      stack.className = "merged-left-stack";
       const wrap = document.createElement("div");
       wrap.className = "baza-wrap";
       const img = document.createElement("img");
@@ -7486,7 +7581,29 @@ function buildResultsTable() {
 
       wrap.append(img, cap);
       wireBazaNote(wrap, tdMerged);
-      tdMerged.appendChild(wrap);
+
+      const notePanel = document.createElement("div");
+      notePanel.className = "forma-note-panel";
+      notePanel.setAttribute("data-forma-note", "");
+      const noteHead = document.createElement("div");
+      noteHead.className = "forma-note-head";
+      const clip = document.createElement("img");
+      clip.className = "forma-note-clip";
+      clip.alt = "";
+      clip.decoding = "async";
+      clip.setAttribute("data-btca-rel", "assets/branding/clip.png");
+      const noteTitle = document.createElement("span");
+      noteTitle.textContent = "Примечание";
+      noteHead.append(clip, noteTitle);
+      const noteInput = document.createElement("textarea");
+      noteInput.className = "forma-note-input";
+      noteInput.id = "formaNoteInput";
+      noteInput.rows = 3;
+      noteInput.autocomplete = "off";
+      noteInput.spellcheck = false;
+      notePanel.append(noteHead, noteInput);
+      stack.append(wrap, notePanel);
+      tdMerged.appendChild(stack);
       tr.appendChild(tdMerged);
     }
 
@@ -7917,7 +8034,12 @@ function refreshDerivedUi() {
 
   scheduleFormaDbCapacityCheck();
 
-  const saveAllowed = hasAnyValidOk && allActiveOkAreEmptyOrValid && formaSaveDbReady() && formaDbReady.ok;
+  const noteDirty = formaNoteEdited && readFormaNoteInput() !== formaNoteStored;
+  const saveAllowed =
+    allActiveOkAreEmptyOrValid &&
+    formaSaveDbReady() &&
+    formaDbReady.ok &&
+    (hasAnyValidOk || (formaHasCluster && noteDirty));
   const save = /** @type {HTMLButtonElement|null} */ (document.getElementById("btnSave"));
   if (save) save.disabled = !saveAllowed;
 
@@ -8117,6 +8239,93 @@ function wireLevel2Tabs() {
   );
 }
 
+let formaNoteStored = "";
+let formaNoteEdited = false;
+let formaNoteCleared = true;
+let formaHasCluster = false;
+let formaNoteHydrateSeq = 0;
+
+function formaNoteInputEl() {
+  return /** @type {HTMLTextAreaElement|null} */ (document.getElementById("formaNoteInput"));
+}
+
+function readFormaNoteInput() {
+  return String(formaNoteInputEl()?.value ?? "").trim();
+}
+
+function hasAnyValidOkNow() {
+  const sel = /** @type {HTMLSelectElement|null} */ (document.getElementById("exerciseSelect"));
+  const b5 = b5FromSelectValue(sel?.value ?? "");
+  const { requiredByTask } = exerciseRules(b5);
+  for (let task = 1; task <= 12; task += 1) {
+    if (!taskActive(b5, task)) continue;
+    const req = requiredByTask[task - 1];
+    if (req === null) continue;
+    const okInput = /** @type {HTMLInputElement|null} */ (
+      document.querySelector(`#resultsBody tr[data-task="${task}"] input[data-role="ok"]`)
+    );
+    const ok = parseNonNegativeInt(okInput?.value ?? "");
+    if (ok === null || Number.isNaN(ok) || ok === 0) continue;
+    if (!Number.isFinite(ok) || ok < 0 || ok > req) continue;
+    return true;
+  }
+  return false;
+}
+
+function clearFormaNoteField() {
+  formaNoteCleared = true;
+  formaNoteEdited = false;
+  const input = formaNoteInputEl();
+  if (input) input.value = "";
+}
+
+async function hydrateFormaNote() {
+  const seq = ++formaNoteHydrateSeq;
+  const dateIso = currentTrainingDate();
+  const exSel = /** @type {HTMLSelectElement|null} */ (document.getElementById("exerciseSelect"));
+  const exerciseUi = exSel?.value ?? "";
+  formaNoteEdited = false;
+  formaNoteCleared = true;
+  formaNoteStored = "";
+  formaHasCluster = false;
+  const input = formaNoteInputEl();
+  if (input) input.value = "";
+  if (!dateIso || !exerciseUi) {
+    refreshDerivedUi();
+    return;
+  }
+  try {
+    const [stored, has] = await Promise.all([
+      window.bisa.dbGetNote(getDbLevelKey(), dateIso, exerciseUi),
+      window.bisa.dbHasOwnCluster(getDbLevelKey(), dateIso, exerciseUi),
+    ]);
+    if (seq !== formaNoteHydrateSeq) return;
+    formaNoteStored = String(stored || "");
+    formaHasCluster = Boolean(has);
+  } catch {
+    /* ignore */
+  }
+  refreshDerivedUi();
+}
+
+function wireFormaNote() {
+  const input = formaNoteInputEl();
+  const clip = document.querySelector("img.forma-note-clip");
+  if (clip instanceof HTMLImageElement) {
+    void window.bisa.getSharedAssetUrl("assets/branding/clip.png").then((u) => {
+      if (u) clip.src = u;
+    }).catch(() => {
+      clip.src = "assets/branding/clip.png";
+    });
+  }
+  input?.addEventListener("input", () => {
+    formaNoteCleared = false;
+    formaNoteEdited = true;
+    refreshDerivedUi();
+  });
+  void hydrateFormaNote();
+}
+
 function wireFormInputs() {
   const sel = /** @type {HTMLSelectElement|null} */ (document.getElementById("exerciseSelect"));
   sel?.addEventListener("change", async () => {
@@ -8126,6 +8335,7 @@ function wireFormInputs() {
     syncFormaExercisePickerFromSelect();
     await setExerciseImage(b5);
     applyExerciseToTable(b5, { skipExerciseImage: true });
+    clearFormaNoteField();
     scrollFormaTableToTop();
     showStatusExerciseActive();
     showNavStatusExerciseActive();
@@ -8133,6 +8343,7 @@ function wireFormInputs() {
     scheduleFormaDbCapacityCheck();
     void updateFormaDbFillIndicator();
     schedulePersistUiState();
+    void hydrateFormaNote();
   });
 
   const date = /** @type {HTMLInputElement|null} */ (document.getElementById("trainingDate"));
@@ -8140,8 +8351,10 @@ function wireFormInputs() {
     formaAutoStatusSuppressed = false;
     syncTrainingDateFaceText();
     clearActiveFormaOkInputs();
+    clearFormaNoteField();
     scheduleFormaDbCapacityCheck();
     schedulePersistUiState();
+    void hydrateFormaNote();
   });
 
   const save = /** @type {HTMLButtonElement|null} */ (document.getElementById("btnSave"));
@@ -8154,19 +8367,25 @@ function wireFormInputs() {
     const exSel = /** @type {HTMLSelectElement|null} */ (document.getElementById("exerciseSelect"));
     const exerciseUi = exSel?.value ?? "";
     const exercise = canonicalExerciseStorageKey(exerciseUi) || exerciseUi;
-    if (!dateIso || !exercise) return;
+    if (!dateIso || !exercise) {
+      refreshDerivedUi();
+      return;
+    }
 
-    // финальная проверка вместимости прямо перед записью
-    try {
-      const cap = await window.bisa.dbCapacity(getDbLevelKey(), dateIso, exerciseUi);
-      const ok = Number(cap?.freeRows ?? 0) >= Number(cap?.neededRows ?? 12);
-      if (!ok) {
-        formaDbReady = { ok: false, msg: "БД будет переполнена" };
-        refreshDerivedUi();
-        return;
+    const savingResults = hasAnyValidOkNow();
+    // финальная проверка вместимости прямо перед записью результатов
+    if (savingResults) {
+      try {
+        const cap = await window.bisa.dbCapacity(getDbLevelKey(), dateIso, exerciseUi);
+        const ok = Number(cap?.freeRows ?? 0) >= Number(cap?.neededRows ?? 12);
+        if (!ok) {
+          formaDbReady = { ok: false, msg: "БД будет переполнена" };
+          refreshDerivedUi();
+          return;
+        }
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
     }
 
     const { requiredByTask } = exerciseRules(b5FromSelectValue(exercise));
@@ -8182,6 +8401,29 @@ function wireFormInputs() {
       rows.push({ task, req: req === null ? null : Number(req), ok });
     }
 
+    const noteToSave = formaNoteEdited || !formaNoteCleared ? readFormaNoteInput() : formaNoteStored;
+    if (!savingResults) {
+      const noteRes = await window.bisa.dbSaveNote(getDbLevelKey(), dateIso, exerciseUi, noteToSave);
+      if (!noteRes || noteRes.ok !== true) {
+        formaStatusOverride = null;
+        showFormaStatusError("Ошибка записи");
+        refreshDerivedUi();
+        return;
+      }
+      formaNoteStored = noteToSave;
+      clearFormaNoteField();
+      formaStatusOverride = { text: "Данные записаны!", untilMs: Date.now() + 2500 };
+      formaAutoStatusSuppressed = true;
+      refreshDerivedUi();
+      window.setTimeout(() => refreshDerivedUi(), 2600);
+      try {
+        /** @type {any} */ (globalThis).btcaRefreshBaza?.();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+
     const res = await window.bisa.dbSaveCluster(getDbLevelKey(), { date: dateIso, exercise, rows });
     if (!res || res.ok !== true) {
       formaStatusOverride = null;
@@ -8189,6 +8431,16 @@ function wireFormInputs() {
       refreshDerivedUi();
       return;
     }
+    const noteRes = await window.bisa.dbSaveNote(getDbLevelKey(), dateIso, exerciseUi, noteToSave);
+    if (!noteRes || noteRes.ok !== true) {
+      formaStatusOverride = null;
+      showFormaStatusError("Ошибка записи");
+      refreshDerivedUi();
+      return;
+    }
+    formaNoteStored = noteToSave;
+    formaHasCluster = true;
+    clearFormaNoteField();
 
     // Очистить активные ячейки формы после записи
     clearActiveFormaOkInputs();
@@ -9477,6 +9729,8 @@ async function init() {
     await Promise.all([wireBazaScrollBtns()]);
     buildResultsTable();
     await wireBrandingBazaIcons();
+    wireFormaNote();
+    wireBazaNoteViewer();
     wireStrikesColumnKeyboard();
     wireExercisePicker();
     await buildExerciseSelect();
@@ -9497,6 +9751,8 @@ async function init() {
         resetTrainingUi();
       }
     } else await applyPersistedSession(parsed);
+
+    void hydrateFormaNote();
 
     // Индикатор наполненности БД под картинкой baza на «Форме»
     void updateFormaDbFillIndicator();

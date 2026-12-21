@@ -1624,7 +1624,7 @@ body.btca-level3-mode .btca-l1-pick--consumed {
   color: #111111;
   font-size: 1rem;
   line-height: calc(26rem / 17);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.2px;
   text-align: center;
 }
@@ -1684,7 +1684,7 @@ body.btca-level3-mode .btca-l1-pick--consumed {
   background: #ffffff;
   font-size: 1rem;
   line-height: calc(26rem / 17);
-  font-weight: 600;
+  font-weight: 400;
   text-align: center;
   box-sizing: border-box;
   outline: none;
@@ -2826,7 +2826,7 @@ body.btca-apple-comfort .btca-l1-chart-panel {
 .btca-l1-forma-note__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 8px;
   min-height: calc(34rem / 17);
   margin: 0 0 4px;
@@ -2850,66 +2850,6 @@ body.btca-apple-comfort .btca-l1-chart-panel {
   object-fit: contain;
   pointer-events: none;
   user-select: none;
-}
-
-.btca-l1-forma-note__mic-wrap {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-width: calc(54rem / 17);
-}
-
-.btca-l1-forma-note__timer {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: calc(22rem / 17);
-  color: #d4133a;
-  font-size: 1rem;
-  font-weight: 400;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  user-select: none;
-}
-
-.btca-l1-forma-note__timer[hidden] {
-  display: none;
-}
-
-.btca-l1-forma-note__mic {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: calc(30rem / 17);
-  height: calc(30rem / 17);
-  margin: 0;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.btca-l1-forma-note__mic img {
-  display: block;
-  width: calc(23rem / 17);
-  height: calc(23rem / 17);
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-}
-
-.btca-l1-forma-note__mic:focus,
-.btca-l1-forma-note__mic:focus-visible {
-  outline: none;
 }
 
 .btca-l1-forma-note__input {

@@ -755,11 +755,12 @@
             return (res && res.rows) || [];
           })
         : readAllRows("results");
-    return Promise.all([rowsPromise, loadUserFileIdentifier()]).then(function (parts) {
+    return Promise.all([rowsPromise, loadUserFileIdentifier(), listNotes()]).then(function (parts) {
       var rows = parts[0];
       var id = String(userId || parts[1] || "").trim();
+      var notes = parts[2] || [];
       var today = formatYmd(new Date());
-      return SQLITE.exportOwnResultsBackup(rows, id, 2).then(function (bytes) {
+      return SQLITE.exportOwnResultsBackup(rows, id, 2, notes).then(function (bytes) {
         return {
           ok: true,
           blob: new Blob([bytes], { type: "application/vnd.sqlite3" }),
@@ -812,7 +813,27 @@
             };
           }).then(function (res) {
             if (!res || !res.ok) return res;
-            return deleteNotesWithoutResults().then(function () { return res; });
+            var notes = validated.notes || [];
+            return runTx(["notes"], "readwrite", function (transaction, finish, fail) {
+              var store = transaction.objectStore("notes");
+              var clearReq = store.clear();
+              clearReq.onerror = function () { fail(clearReq.error); };
+              clearReq.onsuccess = function () {
+                notes.forEach(function (note) {
+                  var text = String(note && note.text || "").trim();
+                  if (!note || !note.date || !note.exercise || !text) return;
+                  store.put({
+                    date: String(note.date),
+                    exercise: String(note.exercise),
+                    text: text,
+                  });
+                });
+                finish({ ok: true });
+              };
+            }).then(function (noteRes) {
+              if (!noteRes || !noteRes.ok) return noteRes;
+              return deleteNotesWithoutResults().then(function () { return res; });
+            });
           });
         });
       })
