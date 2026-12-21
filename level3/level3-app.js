@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.232";
+  var VERSION = "10.1.233";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -2980,7 +2980,7 @@
   }
 
   function polishFormaNoteSpeech(text) {
-    var raw = String(text || "").trim();
+    var raw = String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
     if (!raw) return "";
     if (window.BTCA_VOICE && typeof window.BTCA_VOICE.polishNoteText === "function") {
       return window.BTCA_VOICE.polishNoteText(raw);
@@ -3000,11 +3000,14 @@
   function applyFormaNoteVoiceText(content, spoken, polish) {
     var input = content && content.querySelector("[data-btca-forma-note-input]");
     if (!input) return;
-    var piece = String(spoken || "").trim();
-    if (polish) piece = polishFormaNoteSpeech(piece);
+    var piece = String(spoken || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
+    if (polish === "formatted") piece = piece;
+    else if (polish) piece = polishFormaNoteSpeech(piece);
     else piece = liveFormaNoteSpeech(piece);
     var base = String(formaNoteVoiceBase || "");
-    var next = piece ? (base ? base.replace(/\s+$/g, "") + " " + piece : piece) : base;
+    var next = piece
+      ? (!base ? piece : (/\n$/.test(base) || /^\n/.test(piece) ? base.replace(/[^\S\n]+$/g, "") + piece : base.replace(/[^\S\n]+$/g, "") + " " + piece))
+      : base;
     input.value = next;
     formaNoteDraft.text = next;
     formaNoteDraft.userEdited = true;
@@ -3014,7 +3017,7 @@
 
   function refineFormaNoteSpeech(content, spoken) {
     if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.refineNoteText !== "function") return;
-    var piece = String(spoken || "").trim();
+    var piece = String(spoken || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
     if (!piece) return;
     var base = String(formaNoteVoiceBase || "");
     window.BTCA_VOICE.refineNoteText(piece).then(function (polished) {
@@ -3022,9 +3025,11 @@
       if (!input || !input.isConnected) return;
       var current = String(input.value || "");
       var expected = polishFormaNoteSpeech(piece);
-      var expectedFull = expected ? (base ? base.replace(/\s+$/g, "") + " " + expected : expected) : base;
+      var expectedFull = expected
+        ? (!base ? expected : (/\n$/.test(base) || /^\n/.test(expected) ? base.replace(/[^\S\n]+$/g, "") + expected : base.replace(/[^\S\n]+$/g, "") + " " + expected))
+        : base;
       if (current !== expectedFull) return;
-      applyFormaNoteVoiceText(content, polished, false);
+      applyFormaNoteVoiceText(content, polished, "formatted");
     }).catch(function () { /* локальная правка уже стоит */ });
   }
 
@@ -3142,12 +3147,13 @@
         if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.start !== "function") return;
         formaNoteVoiceBusy = true;
         syncFormaNoteMic(content);
-        window.BTCA_VOICE.start({
+          window.BTCA_VOICE.start({
           maxListenMs: 60000,
           silenceMs: 0,
+          accumulate: true,
           onPartial: function (text) {
             if (!input.isConnected) return;
-            applyFormaNoteVoiceText(content, text);
+            applyFormaNoteVoiceText(content, text, true);
           },
           onSilence: function () {
             if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) return;

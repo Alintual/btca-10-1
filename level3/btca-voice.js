@@ -259,7 +259,7 @@
   var NOTE_COMMA_BEFORE = ["потому что", "так как", "несмотря на", "для того чтобы", "чтобы", "который", "которая", "которое", "которые", "которого", "которой", "которых", "если", "когда", "хотя", "пока", "чтобы"];
 
   function capitalizeRu(text) {
-    return String(text || "").replace(/(^|[.!?…]\s+)([a-zа-яё])/gi, function (all, lead, ch) {
+    return String(text || "").replace(/(^|\n|[.!?…]\s+)([a-zа-яё])/gi, function (all, lead, ch) {
       return lead + ch.toUpperCase();
     });
   }
@@ -280,8 +280,12 @@
     return out.join(" ");
   }
 
+  function trimNoteEdges(text) {
+    return String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
+  }
+
   function punctuateNote(text) {
-    var phrase = String(text || "").replace(/\s+/g, " ").trim();
+    var phrase = trimNoteEdges(String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n"));
     if (!phrase) return "";
     var lower = phrase.toLowerCase();
     NOTE_COMMA_BEFORE.forEach(function (conj) {
@@ -289,14 +293,35 @@
       phrase = phrase.replace(re, "$1, $2");
     });
     phrase = phrase.replace(/([^,;:.!?\s])\s+(а|но|однако)\s+/gi, "$1, $2 ");
+    phrase = phrase.replace(/(\d)\.(\d)/g, "$1,$2");
     phrase = phrase.replace(/\s+([,.!?])/g, "$1");
-    phrase = phrase.replace(/([,.!?])([^\s])/g, "$1 $2");
+    phrase = phrase.replace(/([.!?])([^\s])/g, "$1 $2");
+    phrase = phrase.replace(/,([^\s\d])/g, ", $1");
+    phrase = phrase.replace(/([^\d\s]),(\d)/g, "$1, $2");
+    phrase = phrase.replace(/\.(\S)/g, ". $1");
     phrase = capitalizeRu(phrase);
     if (!/[.!?…]$/.test(phrase)) {
       phrase += NOTE_QUESTION.test(lower) ? "?" : ".";
     }
+    phrase = phrase.replace(/\.(\S)/g, ". $1");
+    if (/\.$/.test(phrase)) phrase += " ";
     return phrase;
   }
+
+  var NOTE_NEWLINE = [
+    "перейди на новую строку",
+    "начни с новой строки",
+    "перенос на новую строку",
+    "с новой строки",
+    "с новой строчки",
+    "на новую строку",
+    "перенос строки",
+    "новая строка",
+    "новая строчка",
+    "с нового абзаца",
+    "новый абзац",
+    "абзац"
+  ];
 
   var NOTE_PUNCT = [
     ["восклицательный знак", "!"],
@@ -309,9 +334,14 @@
     ["процентов", "%"],
     ["процента", "%"],
     ["процент", "%"],
+    ["знак равенства", "="],
+    ["знак плюса", "+"],
     ["двоеточие", ":"],
     ["запятая", ","],
     ["пробел", " "],
+    ["прочерк", "—"],
+    ["равно", "="],
+    ["плюс", "+"],
     ["точка", "."],
     ["тире", "-"],
     ["дефис", "-"],
@@ -319,13 +349,53 @@
   ];
 
   function replaceSpokenPunctuation(text) {
-    var phrase = " " + String(text || "").replace(/\s+/g, " ").trim() + " ";
+    var phrase = " " + trimNoteEdges(String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n")) + " ";
+    NOTE_NEWLINE.forEach(function (spoken) {
+      var re = new RegExp("\\s" + spoken + "\\s", "gi");
+      phrase = phrase.replace(re, "\n");
+    });
     NOTE_PUNCT.forEach(function (pair) {
-      var re = new RegExp("\\s" + pair[0] + "\\s", "gi");
-      var mark = pair[1] === " " ? " " : pair[1] + " ";
+      var re = new RegExp("[^\\S\\n]" + pair[0] + "[^\\S\\n]", "gi");
+      var mark = pair[1] === " " ? " " : pair[1] === "\n" ? "\n" : pair[1] + " ";
       phrase = phrase.replace(re, mark);
     });
-    return phrase.replace(/\s+/g, " ").replace(/(\d)\s+%/g, "$1%").trim();
+    return trimNoteEdges(phrase.replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/(\d)\s+%/g, "$1%"));
+  }
+
+  function fractionWidth(denom) {
+    if (denom === 10) return 1;
+    if (denom === 100) return 2;
+    return 3;
+  }
+
+  function formatDecimal(intPart, fracPart, denom) {
+    var whole = Number(intPart) || 0;
+    var frac = Number(fracPart) || 0;
+    if (denom > 0 && frac >= denom) {
+      whole += Math.floor(frac / denom);
+      frac = frac % denom;
+    }
+    if (!denom || frac === 0) return String(whole);
+    var digits = String(frac);
+    var width = fractionWidth(denom);
+    while (digits.length < width) digits = "0" + digits;
+    digits = digits.replace(/0+$/, "");
+    return digits ? whole + "," + digits : String(whole);
+  }
+
+  function replaceSpokenFractions(text) {
+    var phrase = String(text || "");
+    phrase = phrase.replace(/(\d+)\s+цел(?:ых|ая|ые)\s+(\d+)\s+(десят(?:ых|ая|ые)|сот(?:ых|ая|ые)|тысячн(?:ых|ая|ые))/gi, function (all, whole, frac, unit) {
+      var denom = /^десят/i.test(unit) ? 10 : /^сот/i.test(unit) ? 100 : 1000;
+      return formatDecimal(whole, frac, denom);
+    });
+    phrase = phrase.replace(/(\d+)\s+(десят(?:ых|ая|ые)|сот(?:ых|ая|ые)|тысячн(?:ых|ая|ые))/gi, function (all, frac, unit) {
+      var denom = /^десят/i.test(unit) ? 10 : /^сот/i.test(unit) ? 100 : 1000;
+      return formatDecimal(0, frac, denom);
+    });
+    phrase = phrase.replace(/(\d+)\s*,\s*(\d+)/g, "$1,$2");
+    phrase = phrase.replace(/(\d+)\.(\d+)/g, "$1,$2");
+    return phrase;
   }
 
   function isNumberToken(word) {
@@ -337,9 +407,9 @@
 
   function replaceSpokenNumbers(text) {
     var parts = String(text || "")
-      .replace(/([^\s])-/g, "$1 -")
-      .replace(/-([^\s])/g, "- $1")
-      .split(/(\s+|[,.:;!?…«»%-])/);
+      .replace(/([^\s\n])-/g, "$1 -")
+      .replace(/-([^\s\n])/g, "- $1")
+      .split(/(\n|[^\S\n]+|[,.:;!?…«»%\-+=—])/);
     var out = [];
     var run = [];
     function flush() {
@@ -354,15 +424,20 @@
     }
     parts.forEach(function (part) {
       if (!part) return;
-      if (/^\s+$/.test(part)) {
+      if (part === "\n") {
+        flush();
+        out.push("\n");
+        return;
+      }
+      if (/^[^\S\n]+$/.test(part)) {
         if (!run.length) out.push(part);
         return;
       }
-      if (/^[,.:;!?…«»%-]$/.test(part)) {
+      if (/^[,.:;!?…«»%\-+=—]$/.test(part)) {
         flush();
-        if (part === "-" && out.length && !/\s$/.test(String(out[out.length - 1]))) out.push(" ");
+        if ((part === "-" || part === "+" || part === "=" || part === "—") && out.length && !/[\s\n]$/.test(String(out[out.length - 1]))) out.push(" ");
         out.push(part);
-        if (part === "-") out.push(" ");
+        if (part === "-" || part === "+" || part === "=" || part === "—") out.push(" ");
         return;
       }
       if (isNumberToken(part)) {
@@ -371,26 +446,58 @@
         return;
       }
       flush();
-      if (out.length && !/\s$/.test(String(out[out.length - 1])) && !/^[,.:;!?…%-]/.test(part)) out.push(" ");
+      if (out.length && !/[\s\n]$/.test(String(out[out.length - 1])) && !/^[,.:;!?…%\-+=—]/.test(part)) out.push(" ");
       out.push(part);
     });
     flush();
-    return out.join("").replace(/\s+/g, " ").replace(/\s+([,.:;!?…%])/g, "$1").trim();
+    return trimNoteEdges(out.join("").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/[^\S\n]+([,.:;!?…%])/g, "$1"));
   }
 
-  function liveNoteText(text) {
-    var phrase = String(text || "").replace(/\s+/g, " ").trim();
+  function liveNoteLine(text) {
+    var phrase = trimNoteEdges(String(text || "").replace(/[^\S\n]+/g, " "));
     if (!phrase) return "";
     phrase = replaceSpokenPunctuation(phrase);
     phrase = replaceSpokenNumbers(phrase);
-    return phrase.replace(/(\d)\s+%/g, "$1%").trim();
+    phrase = replaceSpokenFractions(phrase);
+    return trimNoteEdges(phrase.replace(/(\d)\s+%/g, "$1%"));
+  }
+
+  function liveNoteText(text) {
+    var raw = String(text || "");
+    if (!raw.trim()) return "";
+    return raw.split("\u001e").map(function (chunk) {
+      return chunk.split("\n").map(liveNoteLine).join("\n");
+    }).join("\u001e").replace(/^\u001e+|\u001e+$/g, "");
+  }
+
+  function joinNoteUtterances(parts) {
+    var acc = "";
+    parts.forEach(function (part) {
+      var piece = String(part || "");
+      if (!piece) return;
+      if (!acc) {
+        acc = piece;
+        return;
+      }
+      if (/\n$/.test(acc) || /^\n/.test(piece)) acc += piece;
+      else acc = acc.replace(/[^\S\n]+$/g, "") + " " + piece.replace(/^[^\S\n]+/g, "");
+    });
+    return acc;
   }
 
   function polishNoteText(text) {
-    var phrase = liveNoteText(text);
-    if (!phrase) return "";
-    phrase = correctNoteWords(phrase);
-    return punctuateNote(phrase);
+    var raw = String(text || "");
+    if (!raw.trim()) return "";
+    var polished = raw.split("\u001e").map(function (chunk) {
+      var live = liveNoteLine(chunk);
+      if (!live) return "";
+      return live.split("\n").map(function (line) {
+        var piece = trimNoteEdges(line);
+        if (!piece) return "";
+        return punctuateNote(correctNoteWords(piece));
+      }).join("\n");
+    });
+    return joinNoteUtterances(polished);
   }
 
   function applyLanguageTool(text, matches) {
@@ -461,9 +568,16 @@
         if (done) return;
         done = true;
         try { session.recognizer.remove(); } catch (e) { /* ignore */ }
-        resolve(String(text || session.lastText || "").trim());
+        var full = session.accumulate && typeof session.transcript === "function"
+          ? session.transcript()
+          : String(text || session.lastText || "");
+        resolve(String(full || "").replace(/^[^\S\n]+|[^\S\n]+$/g, ""));
       }
       session.recognizer.addEventListener("result", function (event) {
+        if (session.accumulate && typeof session.transcript === "function") {
+          finish(session.transcript());
+          return;
+        }
         finish(resultText(event.detail) || session.lastText);
       });
       try {
@@ -508,21 +622,52 @@
             maxTimer: 0,
             source: null,
             processor: null,
-            mute: null
+            mute: null,
+            accumulate: Boolean(handlers.accumulate),
+            committedParts: [],
+            partialRaw: "",
+            transcript: null
           };
+          session.transcript = function () {
+            var parts = session.committedParts.slice();
+            if (session.partialRaw) parts.push(session.partialRaw);
+            return parts.join("\u001e");
+          };
+          function emitNote(text) {
+            session.lastText = text;
+            if (typeof handlers.onPartial === "function") handlers.onPartial(text);
+          }
           function noteText(text) {
             text = String(text || "").trim();
             if (!text) return;
             session.heard = true;
             session.lastVoiceAt = Date.now();
-            session.lastText = text;
-            if (typeof handlers.onPartial === "function") handlers.onPartial(text);
+            if (!session.accumulate) {
+              emitNote(text);
+              return;
+            }
+            session.partialRaw = text;
+            emitNote(session.transcript());
+          }
+          function commitUtterance(text) {
+            text = String(text || "").trim();
+            session.heard = true;
+            session.lastVoiceAt = Date.now();
+            if (!session.accumulate) {
+              if (text) emitNote(text);
+              return;
+            }
+            var piece = text || session.partialRaw;
+            if (piece) session.committedParts.push(piece);
+            session.partialRaw = "";
+            var full = session.transcript();
+            if (full) emitNote(full);
           }
           recognizer.addEventListener("partialresult", function (event) {
             noteText(resultText(event.detail));
           });
           recognizer.addEventListener("result", function (event) {
-            noteText(resultText(event.detail));
+            commitUtterance(resultText(event.detail));
           });
           var source = context.createMediaStreamSource(stream);
           var processor = context.createScriptProcessor(4096, 1, 1);
