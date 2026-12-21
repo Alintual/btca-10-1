@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.231";
+  var VERSION = "10.1.232";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -1004,6 +1004,16 @@
   function scrollFormaTableToTop(content) {
     var scroll = content && content.querySelector("[data-btca-forma-table-scroll]");
     if (scroll) scroll.scrollTop = 0;
+  }
+
+  function scrollFormaTableToBottom(content) {
+    var scroll = content && content.querySelector("[data-btca-forma-table-scroll]");
+    if (!scroll) return;
+    function apply() {
+      scroll.scrollTop = scroll.scrollHeight;
+    }
+    apply();
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(apply);
   }
 
   function scrollFormaOkRowIntoView(content, task) {
@@ -2978,16 +2988,27 @@
     return raw;
   }
 
+  function liveFormaNoteSpeech(text) {
+    var raw = String(text || "").trim();
+    if (!raw) return "";
+    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.liveNoteText === "function") {
+      return window.BTCA_VOICE.liveNoteText(raw);
+    }
+    return raw;
+  }
+
   function applyFormaNoteVoiceText(content, spoken, polish) {
     var input = content && content.querySelector("[data-btca-forma-note-input]");
     if (!input) return;
     var piece = String(spoken || "").trim();
     if (polish) piece = polishFormaNoteSpeech(piece);
+    else piece = liveFormaNoteSpeech(piece);
     var base = String(formaNoteVoiceBase || "");
     var next = piece ? (base ? base.replace(/\s+$/g, "") + " " + piece : piece) : base;
     input.value = next;
     formaNoteDraft.text = next;
     formaNoteDraft.userEdited = true;
+    try { input.scrollTop = input.scrollHeight; } catch (e) { /* ignore */ }
     refreshFormaSaveButton(content);
   }
 
@@ -3109,15 +3130,14 @@
         event.stopPropagation();
         if (!input) return;
         if (formaNoteVoiceBusy || (window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
+          scrollFormaTableToBottom(content);
           stopFormaNoteVoice(content);
           return;
         }
         formaNoteVoiceBase = String(input.value || "");
-        scrollFormaTableToTop(content);
+        scrollFormaTableToBottom(content);
         try {
-          input.focus();
-          var caret = input.value.length;
-          input.setSelectionRange(caret, caret);
+          if (document.activeElement === input) input.blur();
         } catch (e) { /* ignore */ }
         if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.start !== "function") return;
         formaNoteVoiceBusy = true;

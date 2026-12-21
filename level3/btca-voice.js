@@ -305,8 +305,13 @@
     ["открывающая кавычка", "«"],
     ["закрывающая кавычка", "»"],
     ["многоточие", "…"],
+    ["знак процента", "%"],
+    ["процентов", "%"],
+    ["процента", "%"],
+    ["процент", "%"],
     ["двоеточие", ":"],
     ["запятая", ","],
+    ["пробел", " "],
     ["точка", "."],
     ["тире", "-"],
     ["дефис", "-"],
@@ -317,9 +322,10 @@
     var phrase = " " + String(text || "").replace(/\s+/g, " ").trim() + " ";
     NOTE_PUNCT.forEach(function (pair) {
       var re = new RegExp("\\s" + pair[0] + "\\s", "gi");
-      phrase = phrase.replace(re, pair[1] + " ");
+      var mark = pair[1] === " " ? " " : pair[1] + " ";
+      phrase = phrase.replace(re, mark);
     });
-    return phrase.replace(/\s+/g, " ").trim();
+    return phrase.replace(/\s+/g, " ").replace(/(\d)\s+%/g, "$1%").trim();
   }
 
   function isNumberToken(word) {
@@ -330,7 +336,10 @@
   }
 
   function replaceSpokenNumbers(text) {
-    var parts = String(text || "").split(/(\s+|[,.:;!?…«»])/);
+    var parts = String(text || "")
+      .replace(/([^\s])-/g, "$1 -")
+      .replace(/-([^\s])/g, "- $1")
+      .split(/(\s+|[,.:;!?…«»%-])/);
     var out = [];
     var run = [];
     function flush() {
@@ -349,9 +358,11 @@
         if (!run.length) out.push(part);
         return;
       }
-      if (/^[,.:;!?…«»]$/.test(part)) {
+      if (/^[,.:;!?…«»%-]$/.test(part)) {
         flush();
+        if (part === "-" && out.length && !/\s$/.test(String(out[out.length - 1]))) out.push(" ");
         out.push(part);
+        if (part === "-") out.push(" ");
         return;
       }
       if (isNumberToken(part)) {
@@ -360,18 +371,24 @@
         return;
       }
       flush();
-      if (out.length && !/\s$/.test(String(out[out.length - 1])) && !/^[,.:;!?…]/.test(part)) out.push(" ");
+      if (out.length && !/\s$/.test(String(out[out.length - 1])) && !/^[,.:;!?…%-]/.test(part)) out.push(" ");
       out.push(part);
     });
     flush();
-    return out.join("").replace(/\s+/g, " ").replace(/\s+([,.:;!?…])/g, "$1").trim();
+    return out.join("").replace(/\s+/g, " ").replace(/\s+([,.:;!?…%])/g, "$1").trim();
   }
 
-  function polishNoteText(text) {
+  function liveNoteText(text) {
     var phrase = String(text || "").replace(/\s+/g, " ").trim();
     if (!phrase) return "";
     phrase = replaceSpokenPunctuation(phrase);
     phrase = replaceSpokenNumbers(phrase);
+    return phrase.replace(/(\d)\s+%/g, "$1%").trim();
+  }
+
+  function polishNoteText(text) {
+    var phrase = liveNoteText(text);
+    if (!phrase) return "";
     phrase = correctNoteWords(phrase);
     return punctuateNote(phrase);
   }
@@ -558,6 +575,7 @@
     stop: function () { return stopActive(true); },
     cancel: function () { return stopActive(false); },
     normalizeSearchPhrase: normalizeSearchPhrase,
+    liveNoteText: liveNoteText,
     polishNoteText: polishNoteText,
     refineNoteText: refineNoteText
   };
