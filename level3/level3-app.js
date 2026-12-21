@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.234";
+  var VERSION = "10.1.235";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -3960,6 +3960,13 @@
   }
 
   function openBazaIdentifierDialog(mode) {
+    /* Экспорт: если id уже есть — сразу Подтверждение 1, без пустого окна Х/галка. */
+    if (mode === "export" && state.bazaUserFileId) {
+      state.bazaIdentifierMode = null;
+      state.bazaIdentifierError = "";
+      openBazaExportConfirm(state.bazaUserFileId);
+      return;
+    }
     state.bazaIdentifierMode = mode;
     state.bazaIdentifierDraft = state.bazaUserFileId || "";
     state.bazaIdentifierError = "";
