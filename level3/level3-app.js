@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.230";
+  var VERSION = "10.1.231";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -3229,7 +3229,7 @@
         state.ui.nav.sectionKey = sectionKeyForExerciseValue(value);
         applyUiPatch({ exerciseValue: value, taskOk: {}, nav: { exerciseFilterKey: value, sectionKey: state.ui.nav.sectionKey } });
         formaNoteFieldCleared = true;
-        formaNoteDraft = { date: String(state.ui.trainingDate || ""), exercise: String(value || ""), text: "", stored: "", hydrated: true, userEdited: false };
+        formaNoteDraft = { date: String(state.ui.trainingDate || ""), exercise: String(value || ""), text: "", stored: "", hydrated: false, userEdited: false };
         renderFormaTab(content);
         renderTitleBar();
         scrollFormaTableToTop(content);
@@ -3324,7 +3324,24 @@
       formaSaveInFlight = false;
     }
     function resolveNoteText() {
-      if (formaNoteDraft.hydrated || formaNoteDraft.userEdited) {
+      if (formaNoteDraft.userEdited) {
+        formaNoteDraft.text = readFormaNoteInput(content);
+        return Promise.resolve(normalizeFormaNoteText(formaNoteDraft.text));
+      }
+      if (formaNoteFieldCleared) {
+        if (formaNoteDraft.hydrated) {
+          return Promise.resolve(normalizeFormaNoteText(formaNoteDraft.stored));
+        }
+        if (!DB || typeof DB.getNote !== "function") {
+          return Promise.resolve(normalizeFormaNoteText(formaNoteDraft.stored));
+        }
+        return DB.getNote(state.ui.trainingDate, state.ui.exerciseValue).then(function (text) {
+          formaNoteDraft.stored = String(text || "");
+          formaNoteDraft.hydrated = true;
+          return normalizeFormaNoteText(formaNoteDraft.stored);
+        });
+      }
+      if (formaNoteDraft.hydrated) {
         formaNoteDraft.text = readFormaNoteInput(content);
         return Promise.resolve(normalizeFormaNoteText(formaNoteDraft.text));
       }
@@ -3335,12 +3352,12 @@
         var stored = String(text || "");
         formaNoteDraft.stored = stored;
         formaNoteDraft.hydrated = true;
-        if (!formaNoteDraft.userEdited) {
+        if (!formaNoteDraft.userEdited && !formaNoteFieldCleared) {
           formaNoteDraft.text = stored;
           var input = content && content.querySelector("[data-btca-forma-note-input]");
           if (input) input.value = stored;
         }
-        return normalizeFormaNoteText(readFormaNoteInput(content));
+        return normalizeFormaNoteText(formaNoteFieldCleared ? formaNoteDraft.stored : readFormaNoteInput(content));
       });
     }
     var noteText = "";
