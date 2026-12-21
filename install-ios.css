@@ -4834,7 +4834,7 @@ body.btca-level3-mode .btca-date-picker-day--selected {
 
 .btca-l1-baza-note-dialog__text {
   margin: 0;
-  color: #111111;
+  color: #000000;
   font-size: 1rem;
   font-weight: 400;
   line-height: calc(26rem / 17);

@@ -274,10 +274,6 @@
         out.push(NOTE_FIXES[key]);
         continue;
       }
-      if (/[,.:;!?—\-]/.test(word)) {
-        out.push(word);
-        continue;
-      }
       var fixed = correctDictionaryPhrase(word);
       out.push(fixed && fixed !== word ? fixed : word);
     }
@@ -303,70 +299,72 @@
   }
 
   var NOTE_PUNCT = [
-    ["вопросительный знак", "?"],
     ["восклицательный знак", "!"],
+    ["вопросительный знак", "?"],
     ["точка с запятой", ";"],
-    ["открывающая скобка", "("],
-    ["закрывающая скобка", ")"],
     ["открывающая кавычка", "«"],
     ["закрывающая кавычка", "»"],
-    ["многоточие", "..."],
-    ["запятая", ","],
+    ["многоточие", "…"],
     ["двоеточие", ":"],
-    ["тире", "—"],
+    ["запятая", ","],
+    ["точка", "."],
+    ["тире", "-"],
     ["дефис", "-"],
-    ["точка", "."]
+    ["минус", "-"]
   ];
 
   function replaceSpokenPunctuation(text) {
-    var phrase = " " + String(text || "").toLowerCase().replace(/ё/g, "е") + " ";
+    var phrase = " " + String(text || "").replace(/\s+/g, " ").trim() + " ";
     NOTE_PUNCT.forEach(function (pair) {
-      var re = new RegExp("\\s" + pair[0].replace(/\s+/g, "\\s+") + "\\s", "g");
-      phrase = phrase.replace(re, " " + pair[1] + " ");
+      var re = new RegExp("\\s" + pair[0] + "\\s", "gi");
+      phrase = phrase.replace(re, pair[1] + " ");
     });
     return phrase.replace(/\s+/g, " ").trim();
   }
 
-  var NOTE_NUM_FORMS = {
-    одного: "один", одной: "одна", двух: "два", трех: "три", трёх: "три", четырех: "четыре", четырёх: "четыре",
-    пяти: "пять", шести: "шесть", семи: "семь", восьми: "восемь", девяти: "девять", десяти: "десять",
-    одиннадцати: "одиннадцать", двенадцати: "двенадцать", тринадцати: "тринадцать", четырнадцати: "четырнадцать",
-    пятнадцати: "пятнадцать", шестнадцати: "шестнадцать", семнадцати: "семнадцать", восемнадцати: "восемнадцать",
-    девятнадцати: "девятнадцать", двадцати: "двадцать", тридцати: "тридцать", сорока: "сорок",
-    пятидесяти: "пятьдесят", шестидесяти: "шестьдесят", семидесяти: "семьдесят", восьмидесяти: "восемьдесят",
-    девяноста: "девяносто", ста: "сто"
-  };
+  function isNumberToken(word) {
+    var key = String(word || "").toLowerCase().replace(/ё/g, "е");
+    if (/^\d+$/.test(key)) return true;
+    if (key === "тысяча" || key === "тысячи" || key === "тысяч") return true;
+    return wordValue(key) != null;
+  }
 
   function replaceSpokenNumbers(text) {
-    var words = String(text || "").split(" ").filter(Boolean).map(function (word) {
-      var key = word.toLowerCase().replace(/ё/g, "е");
-      return NOTE_NUM_FORMS[key] || NOTE_NUM_FORMS[word.toLowerCase()] || word;
-    });
+    var parts = String(text || "").split(/(\s+|[,.:;!?…«»])/);
     var out = [];
-    var i = 0;
-    while (i < words.length) {
-      var best = "";
-      var bestLen = 0;
-      var maxLen = Math.min(8, words.length - i);
-      for (var len = maxLen; len >= 1; len -= 1) {
-        var chunk = words.slice(i, i + len).join(" ");
-        if (/^[,.:;!?—\-«»()]+$/.test(chunk)) break;
-        var num = parseRussianNumber(chunk.replace(/[,.:;!?—\-«»()]/g, " "));
-        if (num !== "") {
-          best = num;
-          bestLen = len;
-          break;
-        }
+    var run = [];
+    function flush() {
+      if (!run.length) return;
+      var parsed = parseRussianNumber(run.join(" "));
+      var piece = parsed || run.join(" ");
+      if (out.length && !/\s$/.test(String(out[out.length - 1])) && !/[,.:;!?…«]$/.test(String(out[out.length - 1]))) {
+        out.push(" ");
       }
-      if (bestLen) {
-        out.push(best);
-        i += bestLen;
-      } else {
-        out.push(words[i]);
-        i += 1;
-      }
+      out.push(piece);
+      run = [];
     }
-    return out.join(" ");
+    parts.forEach(function (part) {
+      if (!part) return;
+      if (/^\s+$/.test(part)) {
+        if (!run.length) out.push(part);
+        return;
+      }
+      if (/^[,.:;!?…«»]$/.test(part)) {
+        flush();
+        out.push(part);
+        return;
+      }
+      if (isNumberToken(part)) {
+        if (run.length) run.push(part);
+        else run.push(part);
+        return;
+      }
+      flush();
+      if (out.length && !/\s$/.test(String(out[out.length - 1])) && !/^[,.:;!?…]/.test(part)) out.push(" ");
+      out.push(part);
+    });
+    flush();
+    return out.join("").replace(/\s+/g, " ").replace(/\s+([,.:;!?…])/g, "$1").trim();
   }
 
   function polishNoteText(text) {
@@ -374,8 +372,6 @@
     if (!phrase) return "";
     phrase = replaceSpokenPunctuation(phrase);
     phrase = replaceSpokenNumbers(phrase);
-    phrase = phrase.replace(/\s+([,.:;!?])/g, "$1");
-    phrase = phrase.replace(/([,.:;!?])(?=[^\s])/g, "$1 ");
     phrase = correctNoteWords(phrase);
     return punctuateNote(phrase);
   }
@@ -465,6 +461,8 @@
 
   function startListening(handlers) {
     handlers = handlers || {};
+    var maxListenMs = Number(handlers.maxListenMs) > 0 ? Number(handlers.maxListenMs) : 10000;
+    var silenceMs = handlers.silenceMs == null ? 1400 : Number(handlers.silenceMs);
     if (active) return stopActive(true);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return Promise.reject(new Error("mic unavailable"));
@@ -526,8 +524,6 @@
           session.processor = processor;
           session.mute = mute;
           active = session;
-          var silenceMs = handlers.holdUntilMax ? 0 : 1400;
-          var maxMs = Number(handlers.maxMs) > 0 ? Number(handlers.maxMs) : 10000;
           if (silenceMs > 0) {
             session.silenceTimer = window.setInterval(function () {
               if (active !== session || !session.heard) return;
@@ -538,7 +534,7 @@
           session.maxTimer = window.setTimeout(function () {
             if (active !== session) return;
             if (typeof handlers.onSilence === "function") handlers.onSilence();
-          }, maxMs);
+          }, maxListenMs);
           if (typeof handlers.onStart === "function") handlers.onStart();
           return "";
         }).catch(function (error) {
