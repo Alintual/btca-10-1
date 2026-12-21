@@ -284,6 +284,8 @@
     return String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
   }
 
+  var NOTE_NO_AUTO_PERIOD = /(?:[xх/=+\-—()"»]|«|\d\/\d)$/i;
+
   function punctuateNote(text) {
     var phrase = trimNoteEdges(String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n"));
     if (!phrase) return "";
@@ -300,7 +302,7 @@
     phrase = phrase.replace(/([^\d\s]),(\d)/g, "$1, $2");
     phrase = phrase.replace(/\.(\S)/g, ". $1");
     phrase = capitalizeRu(phrase);
-    if (!/[.!?…]$/.test(phrase)) {
+    if (!/[.!?…]$/.test(phrase) && !NOTE_NO_AUTO_PERIOD.test(phrase)) {
       phrase += NOTE_QUESTION.test(lower) ? "?" : ".";
     }
     phrase = phrase.replace(/\.(\S)/g, ". $1");
@@ -329,6 +331,12 @@
     ["точка с запятой", ";"],
     ["открывающая кавычка", "«"],
     ["закрывающая кавычка", "»"],
+    ["скобка слева", "("],
+    ["скобка справа", ")"],
+    ["левая скобка", "("],
+    ["правая скобка", ")"],
+    ["открывающая скобка", "("],
+    ["закрывающая скобка", ")"],
     ["многоточие", "…"],
     ["знак процента", "%"],
     ["процентов", "%"],
@@ -336,6 +344,12 @@
     ["процент", "%"],
     ["знак равенства", "="],
     ["знак плюса", "+"],
+    ["умножить на", "х"],
+    ["умножить", "х"],
+    ["разделить на", "/"],
+    ["разделить", "/"],
+    ["кавычки", "\""],
+    ["кавычка", "\""],
     ["двоеточие", ":"],
     ["запятая", ","],
     ["пробел", " "],
@@ -348,15 +362,67 @@
     ["минус", "-"]
   ];
 
+  var NOTE_COMMON_FRACTIONS = [
+    ["пол\\s*шара", "1/2"],
+    ["полшара", "1/2"],
+    ["одн(?:а|ой|у)\\s+втор(?:ая|ой|ую|ые|ых)", "1/2"],
+    ["одн(?:а|ой|у)\\s+треть(?:я|ей|ю|и)", "1/3"],
+    ["одн(?:а|ой|у)\\s+четверт(?:ая|ой|ую|ые|ых)", "1/4"],
+    ["одн(?:а|ой|у)\\s+четвёрт(?:ая|ой|ую|ые|ых)", "1/4"],
+    ["одн(?:а|ой|у)\\s+восьм(?:ая|ой|ую|ые|ых)", "1/8"],
+    ["две\\s+трет(?:и|ьих|ьи)", "2/3"],
+    ["двух\\s+трет(?:ей|ьих)", "2/3"],
+    ["три\\s+четверт(?:ых|и|ые)", "3/4"],
+    ["три\\s+четвёрт(?:ых|и|ые)", "3/4"],
+    ["трех\\s+четверт(?:ых|ей)", "3/4"],
+    ["трёх\\s+четверт(?:ых|ей)", "3/4"],
+    ["трех\\s+четвёрт(?:ых|ей)", "3/4"],
+    ["трёх\\s+четвёрт(?:ых|ей)", "3/4"],
+    ["три\\s+восьм(?:ых|ые|и)", "3/8"],
+    ["трех\\s+восьм(?:ых|ых|ей)", "3/8"],
+    ["трёх\\s+восьм(?:ых|ых|ей)", "3/8"],
+    ["пять\\s+восьм(?:ых|ые|и)", "5/8"],
+    ["пяти\\s+восьм(?:ых|ых|ей)", "5/8"],
+    ["семь\\s+восьм(?:ых|ые|и)", "7/8"],
+    ["семи\\s+восьм(?:ых|ых|ей)", "7/8"]
+  ];
+
+  var NOTE_MULTIPLIERS = [
+    ["дважды", "2х"],
+    ["двойным", "2х"],
+    ["двойной", "2х"],
+    ["трижды", "3х"],
+    ["тройным", "3х"],
+    ["тройной", "3х"],
+    ["четырежды", "4х"],
+    ["четверным", "4х"],
+    ["четвёрным", "4х"],
+    ["четверной", "4х"],
+    ["четвёрной", "4х"]
+  ];
+
   function replaceSpokenPunctuation(text) {
     var phrase = " " + trimNoteEdges(String(text || "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n")) + " ";
     NOTE_NEWLINE.forEach(function (spoken) {
       var re = new RegExp("\\s" + spoken + "\\s", "gi");
       phrase = phrase.replace(re, "\n");
     });
+    NOTE_COMMON_FRACTIONS.forEach(function (pair) {
+      var re = new RegExp("\\s" + pair[0] + "\\s", "gi");
+      phrase = phrase.replace(re, " " + pair[1] + " ");
+    });
+    NOTE_MULTIPLIERS.forEach(function (pair) {
+      var re = new RegExp("\\s" + pair[0] + "\\s", "gi");
+      phrase = phrase.replace(re, " " + pair[1] + " ");
+    });
     NOTE_PUNCT.forEach(function (pair) {
       var re = new RegExp("[^\\S\\n]" + pair[0] + "[^\\S\\n]", "gi");
-      var mark = pair[1] === " " ? " " : pair[1] === "\n" ? "\n" : pair[1] + " ";
+      var mark;
+      if (pair[1] === " " || pair[1] === "\n") mark = pair[1];
+      else if (/^[xх/=+\-—]$/i.test(pair[1])) mark = " " + pair[1] + " ";
+      else if (pair[1] === "(" || pair[1] === "\"") mark = " " + pair[1];
+      else if (pair[1] === ")") mark = pair[1] + " ";
+      else mark = pair[1] + " ";
       phrase = phrase.replace(re, mark);
     });
     return trimNoteEdges(phrase.replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/(\d)\s+%/g, "$1%"));
@@ -409,7 +475,7 @@
     var parts = String(text || "")
       .replace(/([^\s\n])-/g, "$1 -")
       .replace(/-([^\s\n])/g, "- $1")
-      .split(/(\n|[^\S\n]+|[,.:;!?…«»%\-+=—])/);
+      .split(/(\n|[^\S\n]+|[,.:;!?…«»%\-+=—"()])/);
     var out = [];
     var run = [];
     function flush() {
@@ -433,11 +499,11 @@
         if (!run.length) out.push(part);
         return;
       }
-      if (/^[,.:;!?…«»%\-+=—]$/.test(part)) {
+      if (/^[,.:;!?…«»%\-+=—"()]$/.test(part)) {
         flush();
-        if ((part === "-" || part === "+" || part === "=" || part === "—") && out.length && !/[\s\n]$/.test(String(out[out.length - 1]))) out.push(" ");
+        if (/^[-+=—]$/.test(part) && out.length && !/[\s\n]$/.test(String(out[out.length - 1]))) out.push(" ");
         out.push(part);
-        if (part === "-" || part === "+" || part === "=" || part === "—") out.push(" ");
+        if (/^[-+=—]$/.test(part)) out.push(" ");
         return;
       }
       if (isNumberToken(part)) {
@@ -446,11 +512,20 @@
         return;
       }
       flush();
-      if (out.length && !/[\s\n]$/.test(String(out[out.length - 1])) && !/^[,.:;!?…%\-+=—]/.test(part)) out.push(" ");
+      if (out.length && !/[\s\n]$/.test(String(out[out.length - 1])) && !/^[,.:;!?…%\-+=—"()]/.test(part)) out.push(" ");
       out.push(part);
     });
     flush();
-    return trimNoteEdges(out.join("").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/[^\S\n]+([,.:;!?…%])/g, "$1"));
+    return trimNoteEdges(out.join("").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/[^\S\n]+([,.:;!?…%/"()])/g, "$1"));
+  }
+
+  function normalizeNoteSymbols(text) {
+    return String(text || "")
+      .replace(/(\d)\s*\/\s*(\d)/g, "$1/$2")
+      .replace(/\(\s+/g, "(")
+      .replace(/\s+\)/g, ")")
+      .replace(/"\s*(.*?)\s*"/g, "\"$1\"")
+      .replace(/(\d)\s+%/g, "$1%");
   }
 
   function liveNoteLine(text) {
@@ -459,7 +534,7 @@
     phrase = replaceSpokenPunctuation(phrase);
     phrase = replaceSpokenNumbers(phrase);
     phrase = replaceSpokenFractions(phrase);
-    return trimNoteEdges(phrase.replace(/(\d)\s+%/g, "$1%"));
+    return trimNoteEdges(normalizeNoteSymbols(phrase));
   }
 
   function liveNoteText(text) {
@@ -468,6 +543,16 @@
     return raw.split("\u001e").map(function (chunk) {
       return chunk.split("\n").map(liveNoteLine).join("\n");
     }).join("\u001e").replace(/^\u001e+|\u001e+$/g, "");
+  }
+
+  function recordingNoteText(text) {
+    var raw = String(text || "");
+    if (!raw.trim()) return "";
+    return joinNoteUtterances(
+      raw.split("\u001e").map(function (chunk) {
+        return chunk.split("\n").map(liveNoteLine).join("\n");
+      })
+    );
   }
 
   function joinNoteUtterances(parts) {
@@ -594,6 +679,7 @@
     handlers = handlers || {};
     var maxListenMs = Number(handlers.maxListenMs) > 0 ? Number(handlers.maxListenMs) : 10000;
     var silenceMs = handlers.silenceMs == null ? 1400 : Number(handlers.silenceMs);
+    var utterancePauseMs = Number(handlers.utterancePauseMs) > 0 ? Number(handlers.utterancePauseMs) : 0;
     if (active) return stopActive(true);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return Promise.reject(new Error("mic unavailable"));
@@ -626,6 +712,7 @@
             accumulate: Boolean(handlers.accumulate),
             committedParts: [],
             partialRaw: "",
+            pauseArmed: false,
             transcript: null
           };
           session.transcript = function () {
@@ -642,6 +729,7 @@
             if (!text) return;
             session.heard = true;
             session.lastVoiceAt = Date.now();
+            session.pauseArmed = true;
             if (!session.accumulate) {
               emitNote(text);
               return;
@@ -653,6 +741,7 @@
             text = String(text || "").trim();
             session.heard = true;
             session.lastVoiceAt = Date.now();
+            session.pauseArmed = true;
             if (!session.accumulate) {
               if (text) emitNote(text);
               return;
@@ -686,11 +775,24 @@
           session.processor = processor;
           session.mute = mute;
           active = session;
-          if (silenceMs > 0) {
+          if (silenceMs > 0 || (session.accumulate && utterancePauseMs > 0)) {
             session.silenceTimer = window.setInterval(function () {
               if (active !== session || !session.heard) return;
-              if (Date.now() - session.lastVoiceAt < silenceMs) return;
-              if (typeof handlers.onSilence === "function") handlers.onSilence();
+              var idleFor = Date.now() - session.lastVoiceAt;
+              if (session.accumulate && utterancePauseMs > 0 && session.pauseArmed && idleFor >= utterancePauseMs) {
+                session.pauseArmed = false;
+                if (session.partialRaw) {
+                  session.committedParts.push(session.partialRaw);
+                  session.partialRaw = "";
+                }
+                var paused = session.transcript();
+                if (paused) emitNote(paused);
+                if (typeof handlers.onUtterancePause === "function") handlers.onUtterancePause(paused);
+                return;
+              }
+              if (silenceMs > 0 && idleFor >= silenceMs) {
+                if (typeof handlers.onSilence === "function") handlers.onSilence();
+              }
             }, 200);
           }
           session.maxTimer = window.setTimeout(function () {
@@ -721,6 +823,7 @@
     cancel: function () { return stopActive(false); },
     normalizeSearchPhrase: normalizeSearchPhrase,
     liveNoteText: liveNoteText,
+    recordingNoteText: recordingNoteText,
     polishNoteText: polishNoteText,
     refineNoteText: refineNoteText
   };

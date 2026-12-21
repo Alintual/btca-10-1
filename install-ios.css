@@ -1633,6 +1633,46 @@ body.btca-level3-mode .btca-l1-pick--consumed {
   margin: 0;
 }
 
+.btca-baza-dialog-body--pre {
+  white-space: pre-line;
+  text-align: left;
+}
+
+.btca-baza-dialog-actions--export-choice {
+  justify-content: center;
+  gap: 18px;
+}
+
+.btca-baza-dialog-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btca-baza-dialog-choice-btn--one {
+  color: #0b3d91;
+}
+
+.btca-baza-dialog-choice-btn--two {
+  color: #2e7d32;
+}
+
+.btca-baza-dialog-choice-btn:active {
+  opacity: 0.88;
+}
+
 .btca-baza-dialog-input {
   width: 100%;
   height: 40px;
@@ -2810,6 +2850,32 @@ body.btca-apple-comfort .btca-l1-chart-panel {
   object-fit: contain;
   pointer-events: none;
   user-select: none;
+}
+
+.btca-l1-forma-note__mic-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: calc(54rem / 17);
+}
+
+.btca-l1-forma-note__timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: calc(22rem / 17);
+  color: #d4133a;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.btca-l1-forma-note__timer[hidden] {
+  display: none;
 }
 
 .btca-l1-forma-note__mic {

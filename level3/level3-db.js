@@ -738,12 +738,24 @@
     });
   }
 
-  function exportBazaBackup(userId) {
+  function exportBazaBackup(userId, scope, filters) {
     var SQLITE = typeof window !== "undefined" ? window.BTCA_BAZA_SQLITE : null;
     if (!SQLITE || typeof SQLITE.exportOwnResultsBackup !== "function") {
       return Promise.resolve({ ok: false, error: "sqlite_unavailable" });
     }
-    return Promise.all([readAllRows("results"), loadUserFileIdentifier()]).then(function (parts) {
+    var exportScope = String(scope || "all").trim().toLowerCase() === "limit" ? "limit" : "all";
+    var rowsPromise =
+      exportScope === "limit"
+        ? bazaQuery({
+            from: filters && filters.periodFrom,
+            to: filters && filters.periodTo,
+            exercise: (filters && filters.exercise) || "all",
+            task: (filters && filters.task) || "all",
+          }).then(function (res) {
+            return (res && res.rows) || [];
+          })
+        : readAllRows("results");
+    return Promise.all([rowsPromise, loadUserFileIdentifier()]).then(function (parts) {
       var rows = parts[0];
       var id = String(userId || parts[1] || "").trim();
       var today = formatYmd(new Date());
@@ -751,7 +763,7 @@
         return {
           ok: true,
           blob: new Blob([bytes], { type: "application/vnd.sqlite3" }),
-          fileName: SQLITE.buildBazaBackupFileNameL2(id, today),
+          fileName: SQLITE.buildBazaBackupFileNameL2(id, today, exportScope),
         };
       });
     }).catch(function () {

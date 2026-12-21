@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.233";
+  var VERSION = "10.1.234";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -259,6 +259,8 @@
     bazaIdentifierMode: null,
     bazaIdentifierDraft: "",
     bazaIdentifierError: "",
+    bazaExportConfirmStep: null,
+    bazaExportUserId: "",
     bazaUserFileId: "",
     bazaToast: null,
     bazaToastTimer: null,
@@ -703,6 +705,8 @@
   var formaNoteVoiceBusy = false;
   var formaNoteVoiceBase = "";
   var formaNoteFieldCleared = false;
+  var formaNoteVoiceTimer = null;
+  var formaNoteVoiceEndsAt = 0;
   var formaSaveWatchdog = null;
 
   function readTaskOkFromDom(content) {
@@ -2955,15 +2959,62 @@
       '<div class="btca-l1-forma-note__title">' +
       '<img class="btca-l1-forma-note__clip" src="' + escapeHtml(brandingUrl(BRANDING_CLIP)) + '" alt="" draggable="false">' +
       "<span>Примечание</span></div>" +
+      '<div class="btca-l1-forma-note__mic-wrap">' +
+      '<span class="btca-l1-forma-note__timer" data-btca-forma-note-timer hidden aria-hidden="true"></span>' +
       '<button type="button" class="btca-l1-forma-note__mic" data-btca-forma-note-mic aria-label="Голосовой ввод">' +
       '<img src="' + escapeHtml(brandingUrl(BRANDING_MIC_READY)) + '" alt="" draggable="false">' +
-      "</button></div>" +
+      "</button></div></div>" +
       '<textarea class="btca-l1-forma-note__input" data-btca-forma-note-input rows="2"' +
       ' autocomplete="off" spellcheck="false">' + escapeHtml(formaNoteDraft.text || "") + "</textarea></div>";
   }
 
+  function clearFormaNoteVoiceTimer() {
+    if (formaNoteVoiceTimer) {
+      window.clearInterval(formaNoteVoiceTimer);
+      formaNoteVoiceTimer = null;
+    }
+    formaNoteVoiceEndsAt = 0;
+  }
+
+  function syncFormaNoteVoiceTimer(content) {
+    var timer = content && content.querySelector("[data-btca-forma-note-timer]");
+    if (!timer) return;
+    var listening = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening()) || formaNoteVoiceBusy;
+    if (!listening || !formaNoteVoiceEndsAt) {
+      timer.setAttribute("hidden", "hidden");
+      timer.setAttribute("aria-hidden", "true");
+      timer.textContent = "";
+      return;
+    }
+    var left = Math.max(1, Math.ceil((formaNoteVoiceEndsAt - Date.now()) / 1000));
+    if (formaNoteVoiceEndsAt - Date.now() <= 0) left = 1;
+    timer.textContent = String(left);
+    timer.removeAttribute("hidden");
+    timer.setAttribute("aria-hidden", "false");
+  }
+
+  function startFormaNoteVoiceTimer(content) {
+    clearFormaNoteVoiceTimer();
+    formaNoteVoiceEndsAt = Date.now() + 60000;
+    syncFormaNoteVoiceTimer(content);
+    formaNoteVoiceTimer = window.setInterval(function () {
+      if (!formaNoteVoiceBusy && !(window.BTCA_VOICE && window.BTCA_VOICE.isListening())) {
+        clearFormaNoteVoiceTimer();
+        syncFormaNoteVoiceTimer(content);
+        return;
+      }
+      if (Date.now() >= formaNoteVoiceEndsAt) {
+        syncFormaNoteVoiceTimer(content);
+        clearFormaNoteVoiceTimer();
+        return;
+      }
+      syncFormaNoteVoiceTimer(content);
+    }, 250);
+  }
+
   function cancelFormaNoteVoice() {
     formaNoteVoiceBusy = false;
+    clearFormaNoteVoiceTimer();
     if (window.BTCA_VOICE && typeof window.BTCA_VOICE.isListening === "function" && window.BTCA_VOICE.isListening()) {
       window.BTCA_VOICE.cancel();
     }
@@ -2977,6 +3028,8 @@
     if (img) img.src = brandingUrl(listening ? BRANDING_MIC_LISTEN : BRANDING_MIC_READY);
     btn.classList.toggle("is-listening", listening);
     btn.setAttribute("aria-pressed", listening ? "true" : "false");
+    if (!listening) clearFormaNoteVoiceTimer();
+    syncFormaNoteVoiceTimer(content);
   }
 
   function polishFormaNoteSpeech(text) {
@@ -2989,7 +3042,7 @@
   }
 
   function liveFormaNoteSpeech(text) {
-    var raw = String(text || "").trim();
+    var raw = String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
     if (!raw) return "";
     if (window.BTCA_VOICE && typeof window.BTCA_VOICE.liveNoteText === "function") {
       return window.BTCA_VOICE.liveNoteText(raw);
@@ -2997,11 +3050,21 @@
     return raw;
   }
 
+  function recordingFormaNoteSpeech(text) {
+    var raw = String(text || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
+    if (!raw) return "";
+    if (window.BTCA_VOICE && typeof window.BTCA_VOICE.recordingNoteText === "function") {
+      return window.BTCA_VOICE.recordingNoteText(raw);
+    }
+    return liveFormaNoteSpeech(raw);
+  }
+
   function applyFormaNoteVoiceText(content, spoken, polish) {
     var input = content && content.querySelector("[data-btca-forma-note-input]");
     if (!input) return;
     var piece = String(spoken || "").replace(/^[^\S\n]+|[^\S\n]+$/g, "");
     if (polish === "formatted") piece = piece;
+    else if (polish === "recording") piece = recordingFormaNoteSpeech(piece);
     else if (polish) piece = polishFormaNoteSpeech(piece);
     else piece = liveFormaNoteSpeech(piece);
     var base = String(formaNoteVoiceBase || "");
@@ -3035,6 +3098,7 @@
 
   function finishFormaNoteVoice(content, rawText) {
     formaNoteVoiceBusy = false;
+    clearFormaNoteVoiceTimer();
     applyFormaNoteVoiceText(content, rawText, true);
     refineFormaNoteSpeech(content, rawText);
     syncFormaNoteMic(content);
@@ -3146,12 +3210,18 @@
         } catch (e) { /* ignore */ }
         if (!window.BTCA_VOICE || typeof window.BTCA_VOICE.start !== "function") return;
         formaNoteVoiceBusy = true;
+        startFormaNoteVoiceTimer(content);
         syncFormaNoteMic(content);
-          window.BTCA_VOICE.start({
+        window.BTCA_VOICE.start({
           maxListenMs: 60000,
           silenceMs: 0,
+          utterancePauseMs: 2000,
           accumulate: true,
           onPartial: function (text) {
+            if (!input.isConnected) return;
+            applyFormaNoteVoiceText(content, text, "recording");
+          },
+          onUtterancePause: function (text) {
             if (!input.isConnected) return;
             applyFormaNoteVoiceText(content, text, true);
           },
@@ -3161,9 +3231,11 @@
           }
         }).then(function () {
           formaNoteVoiceBusy = Boolean(window.BTCA_VOICE && window.BTCA_VOICE.isListening());
+          if (formaNoteVoiceBusy) startFormaNoteVoiceTimer(content);
           syncFormaNoteMic(content);
         }).catch(function () {
           formaNoteVoiceBusy = false;
+          clearFormaNoteVoiceTimer();
           syncFormaNoteMic(content);
         });
       });
@@ -3906,10 +3978,15 @@
     var layer = state.root && state.root.querySelector("[data-btca-level3-baza-id-layer]");
     if (!layer || !DLG) return;
     if (!state.bazaIdentifierMode) {
+      if (state.bazaExportConfirmStep) {
+        renderBazaExportConfirmDialog();
+        return;
+      }
       layer.setAttribute("hidden", "hidden");
       layer.innerHTML = "";
       return;
     }
+    state.bazaExportConfirmStep = null;
     var mode = state.bazaIdentifierMode;
     var hasId = !!state.bazaUserFileId;
     var isImport = mode === "import";
@@ -3989,18 +4066,124 @@
       state.bazaIdentifierMode = null;
       state.bazaIdentifierError = "";
       renderBazaIdentifierDialog();
-      if (nextMode === "export") runBazaExport(id);
+      if (nextMode === "export") openBazaExportConfirm(id);
       else if (nextMode === "screenshot") runBazaScreenshot(id);
     };
   }
 
-  function runBazaExport(userId) {
+  function closeBazaExportConfirm() {
+    state.bazaExportConfirmStep = null;
+    state.bazaExportUserId = "";
+    renderBazaExportConfirmDialog();
+  }
+
+  function openBazaExportConfirm(userId) {
+    state.bazaExportUserId = String(userId || "").trim();
+    state.bazaExportConfirmStep = 1;
+    var DLG = window.BTCA_BAZA_DIALOGS;
+    if (DLG && typeof DLG.ensureDialogIconsReady === "function") {
+      DLG.ensureDialogIconsReady().finally(function () {
+        if (state.bazaExportConfirmStep) renderBazaExportConfirmDialog();
+      });
+      return;
+    }
+    renderBazaExportConfirmDialog();
+  }
+
+  function bazaExportFilterLabels() {
+    var baza = state.ui.baza || {};
+    var exerciseRaw = String(baza.exercise || "all").trim() || "all";
+    var taskRaw = String(baza.task || "all").trim() || "all";
+    var exerciseLabel =
+      exerciseRaw === "all" || exerciseRaw === "__foreign_data__"
+        ? "Все"
+        : bazaExerciseFaceLabel(exerciseRaw, "own", false, buildBazaExercisePickerOptions()) ||
+          labelForExerciseValue(exerciseRaw) ||
+          exerciseRaw;
+    var taskLabel = taskRaw === "all" ? "Все" : taskRaw;
+    return {
+      periodFrom: baza.periodFrom,
+      periodTo: baza.periodTo,
+      exercise: exerciseRaw,
+      task: taskRaw,
+      exerciseLabel: exerciseLabel,
+      taskLabel: taskLabel,
+    };
+  }
+
+  function renderBazaExportConfirmDialog() {
+    var DLG = window.BTCA_BAZA_DIALOGS;
+    var layer = state.root && state.root.querySelector("[data-btca-level3-baza-id-layer]");
+    if (!layer || !DLG) return;
+    if (state.bazaIdentifierMode) return;
+    if (!state.bazaExportConfirmStep) {
+      if (!state.bazaIdentifierMode) {
+        layer.setAttribute("hidden", "hidden");
+        layer.innerHTML = "";
+      }
+      return;
+    }
+    var step = Number(state.bazaExportConfirmStep) === 2 ? 2 : 1;
+    layer.removeAttribute("hidden");
+    if (step === 1) {
+      layer.innerHTML = DLG.buildLayerWithPanel(
+        'data-btca-baza-export-close',
+        DLG.buildExportChoicePanel({
+          bodyText: DLG.TEXT_EXPORT_CHOICE,
+          closeAttr: 'data-btca-baza-export-close',
+          choice1Attr: 'data-btca-baza-export-choice="limit"',
+          choice2Attr: 'data-btca-baza-export-choice="all"',
+        })
+      );
+    } else {
+      var labels = bazaExportFilterLabels();
+      layer.innerHTML = DLG.buildLayerWithPanel(
+        'data-btca-baza-export-close',
+        DLG.buildPanel({
+          bodyText: DLG.buildExportFilterConfirmMessage(labels),
+          preBody: true,
+          confirmIcon: "gal",
+          canConfirm: true,
+          closeAttr: 'data-btca-baza-export-close',
+          confirmAttr: 'data-btca-baza-export-filter-confirm',
+        })
+      );
+    }
+    layer.onclick = function (event) {
+      if (event.target.closest("[data-btca-baza-export-close]")) {
+        closeBazaExportConfirm();
+        return;
+      }
+      var choiceBtn = event.target.closest("[data-btca-baza-export-choice]");
+      if (choiceBtn) {
+        var choice = choiceBtn.getAttribute("data-btca-baza-export-choice");
+        var exportId = state.bazaExportUserId;
+        if (choice === "all") {
+          closeBazaExportConfirm();
+          runBazaExport(exportId, "all");
+          return;
+        }
+        state.bazaExportConfirmStep = 2;
+        renderBazaExportConfirmDialog();
+        return;
+      }
+      if (event.target.closest("[data-btca-baza-export-filter-confirm]")) {
+        var filterId = state.bazaExportUserId;
+        closeBazaExportConfirm();
+        runBazaExport(filterId, "limit");
+      }
+    };
+  }
+
+  function runBazaExport(userId, scope) {
     var SAVE = window.BTCA_BAZA_SCREENSHOT;
+    var exportScope = String(scope || "all").trim().toLowerCase() === "limit" ? "limit" : "all";
     if (!SAVE || typeof SAVE.saveBazaFileBlob !== "function") {
       showBazaErrorToast(window.BTCA_BAZA_DIALOGS && window.BTCA_BAZA_DIALOGS.TOAST_MSG_EXPORT_ERROR);
       return;
     }
-    DB.exportBazaBackup(userId).then(function (result) {
+    var filters = exportScope === "limit" ? bazaExportFilterLabels() : null;
+    DB.exportBazaBackup(userId, exportScope, filters).then(function (result) {
       if (!result.ok) {
         showBazaErrorToast(window.BTCA_BAZA_DIALOGS && window.BTCA_BAZA_DIALOGS.TOAST_MSG_EXPORT_ERROR);
         return Promise.reject(new Error("export_failed"));

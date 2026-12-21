@@ -14,9 +14,10 @@
   var TEXT_SCREENSHOT_CONFIRM =
     "Подтвердите запись скриншота и далее выберите Поделиться или Сохранить в Файлах";
   var TEXT_EXPORT_FIRST =
-    "Придумайте свой персональный идентификатор для файлов. Подтвердите экспорт копии Базы данных и далее выберите Поделиться или Сохранить в Файлах";
-  var TEXT_EXPORT_CONFIRM =
-    "Подтвердите экспорт копии Базы данных и далее выберите Поделиться или Сохранить в Файлах";
+    "Придумайте свой персональный идентификатор для файлов.";
+  var TEXT_EXPORT_CONFIRM = "";
+  var TEXT_EXPORT_CHOICE =
+    "Выберите вариант экспорта данных:\n1 - только данные согласно фильтрам Период, Упражнение и Задача.\n2 - все данные из БД.";
   var TEXT_IMPORT_CONFIRM =
     "Подтвердите импорт копии Базы данных и далее выберите файл в Файлах";
   var TEXT_OVERWRITE_CONFIRM =
@@ -225,6 +226,45 @@
     return hasIdentifier ? TEXT_SCREENSHOT_CONFIRM : TEXT_SCREENSHOT_FIRST;
   }
 
+  function buildExportChoicePanel(opts) {
+    opts = opts || {};
+    return (
+      '<div class="btca-baza-dialog-panel" role="dialog">' +
+      '<div class="btca-baza-dialog-scroll">' +
+      '<p class="btca-baza-dialog-body btca-baza-dialog-body--pre">' +
+      escapeHtml(opts.bodyText || TEXT_EXPORT_CHOICE) +
+      "</p>" +
+      "</div>" +
+      '<div class="btca-baza-dialog-actions btca-baza-dialog-actions--export-choice">' +
+      '<button type="button" class="btca-baza-dialog-icon-btn" ' +
+      (opts.closeAttr || 'data-btca-baza-export-close') +
+      ' aria-label="Закрыть">' +
+      dialogIconImgHtml("cross") +
+      "</button>" +
+      '<button type="button" class="btca-baza-dialog-choice-btn btca-baza-dialog-choice-btn--one" ' +
+      (opts.choice1Attr || 'data-btca-baza-export-choice="limit"') +
+      ' aria-label="Вариант 1"> 1 </button>' +
+      '<button type="button" class="btca-baza-dialog-choice-btn btca-baza-dialog-choice-btn--two" ' +
+      (opts.choice2Attr || 'data-btca-baza-export-choice="all"') +
+      ' aria-label="Вариант 2"> 2 </button>' +
+      "</div></div>"
+    );
+  }
+
+  function buildExportFilterConfirmMessage(opts) {
+    opts = opts || {};
+    var fromLabel = formatIsoDateAsDdMmYyyy(opts.periodFrom) || String(opts.periodFrom || "").trim() || "—";
+    var toLabel = formatIsoDateAsDdMmYyyy(opts.periodTo) || String(opts.periodTo || "").trim() || "—";
+    var exerciseLabel = String(opts.exerciseLabel || opts.exercise || "Все").trim() || "Все";
+    var taskLabel = String(opts.taskLabel || opts.task || "Все").trim() || "Все";
+    return (
+      "Подтвердите экспорт данных по фильтрам:\n" +
+      "Период - от " + fromLabel + " до " + toLabel + ",\n" +
+      "Упражнение " + exerciseLabel + ",\n" +
+      "Задача " + taskLabel + "."
+    );
+  }
+
   function buildPanel(opts) {
     opts = opts || {};
     var confirmDisabled = opts.canConfirm === false;
@@ -247,12 +287,22 @@
       }
     }
 
+    var bodyHtml = "";
+    if (opts.bodyHtml) {
+      bodyHtml = opts.bodyHtml;
+    } else if (opts.bodyText) {
+      bodyHtml =
+        '<p class="btca-baza-dialog-body' +
+        (opts.preBody ? " btca-baza-dialog-body--pre" : "") +
+        '">' +
+        escapeHtml(opts.bodyText || "") +
+        "</p>";
+    }
+
     return (
       '<div class="btca-baza-dialog-panel" role="dialog">' +
       '<div class="btca-baza-dialog-scroll">' +
-      '<p class="btca-baza-dialog-body">' +
-      escapeHtml(opts.bodyText || "") +
-      "</p>" +
+      bodyHtml +
       inputBlock +
       "</div>" +
       '<div class="btca-baza-dialog-actions">' +
@@ -377,6 +427,9 @@
     wireBazaIdentifierInput: wireBazaIdentifierInput,
     attachBazaDialogKeyboardAvoidance: attachBazaDialogKeyboardAvoidance,
     identifierBodyText: identifierBodyText,
+    TEXT_EXPORT_CHOICE: TEXT_EXPORT_CHOICE,
+    buildExportChoicePanel: buildExportChoicePanel,
+    buildExportFilterConfirmMessage: buildExportFilterConfirmMessage,
     buildPanel: buildPanel,
     buildLayerWithPanel: buildLayerWithPanel,
     buildToastHtml: buildToastHtml,

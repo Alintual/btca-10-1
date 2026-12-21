@@ -6,7 +6,7 @@
   /** Внутренняя метка версии приложения в app_kv экспорта (защита от переименования файла). */
   var BACKUP_APP_VERSION_KV = "btca_backup_app_version";
   var BACKUP_APP_VERSION_V101 = "10.1";
-  var BACKUP_NAME_V101_RE = /^(.+)101_(\d{8})\.sqlite$/i;
+  var BACKUP_NAME_V101_RE = /^(.+)101_(?:(limit|all)_)?(\d{8})\.sqlite$/i;
   var BACKUP_NAME_COMPACT_L2_RE = /^(.+)([12])81_(\d{8})\.sqlite$/i;
   var SYSTEM_ID_RE = /^(.+)([12])8\.1$/i;
   var SQLITE_MAGIC = "SQLite format 3\u0000";
@@ -84,14 +84,16 @@
     return user + String(level) + "8.1";
   }
 
-  /** 10.1: `{id}101_ddmmyyyy.sqlite` — как на Android. */
-  function buildBazaBackupFileNameL2(userIdentifier, dateIso) {
+  /** 10.1: `{id}101_[limit_|all_]ddmmyyyy.sqlite`. */
+  function buildBazaBackupFileNameL2(userIdentifier, dateIso, scope) {
     var id = sanitizeBazaFileIdentifier(userIdentifier) || "user";
     var date =
       formatIsoDateAsDdMmYyyyCompact(dateIso) ||
       formatIsoDateAsDdMmYyyyCompact(formatYmd(new Date())) ||
       "--------";
-    return id + "101_" + date + ".sqlite";
+    var kind = String(scope || "").trim().toLowerCase();
+    var mid = kind === "limit" || kind === "all" ? kind + "_" : "";
+    return id + "101_" + mid + date + ".sqlite";
   }
 
   function basename(fileName) {
@@ -142,6 +144,7 @@
         id: userId101 + "28.1",
         userId: userId101,
         level: 2,
+        scope: v101[2] ? String(v101[2]).toLowerCase() : "",
       };
     }
 
