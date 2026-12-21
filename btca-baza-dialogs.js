@@ -76,10 +76,6 @@
     var fromLabel = formatIsoDateAsDdMmYyyy(from) || from;
     var toLabel = formatIsoDateAsDdMmYyyy(to) || to;
     var days = countInclusivePeriodDays(from, to);
-    var prefix =
-      level === 2
-        ? "Подтвердите удаление Текущих данных:"
-        : "Подтвердите удаление данных:";
     var exRaw = String(opts.exercise || "").trim();
     var ex =
       exRaw === "__foreign_data__" || exRaw === "all" || !exRaw ? "all" : exRaw;
@@ -87,16 +83,20 @@
     if (ex === "all") {
       exercisePart = "Все";
     } else {
-      var label = String(opts.exerciseLabel || "").trim() || ex;
-      var task = String(opts.task || "all").trim();
-      if (level === 2 && task && task !== "all") {
-        exercisePart = label + " [" + task + "]";
-      } else {
-        exercisePart = label;
-      }
+      exercisePart = String(opts.exerciseLabel || "").trim() || ex;
+    }
+    if (level === 2) {
+      var taskRaw = String(opts.task || "all").trim();
+      var taskLabel = !taskRaw || taskRaw === "all" ? "Все" : taskRaw;
+      return (
+        "Подтвердите удаление Текущих данных по фильтрам:\n" +
+        "Период - от " + fromLabel + " и до " + toLabel + ",\n" +
+        "Упражнение - " + exercisePart + ",\n" +
+        "Задача - " + taskLabel + "."
+      );
     }
     return (
-      prefix +
+      "Подтвердите удаление данных:" +
       " Период - от " +
       fromLabel +
       " до " +
@@ -259,9 +259,9 @@
     var taskLabel = String(opts.taskLabel || opts.task || "Все").trim() || "Все";
     return (
       "Подтвердите экспорт данных по фильтрам:\n" +
-      "Период - от " + fromLabel + " до " + toLabel + ",\n" +
-      "Упражнение " + exerciseLabel + ",\n" +
-      "Задача " + taskLabel + "."
+      "Период - от " + fromLabel + " и до " + toLabel + ",\n" +
+      "Упражнение - " + exerciseLabel + ",\n" +
+      "Задача - " + taskLabel + "."
     );
   }
 

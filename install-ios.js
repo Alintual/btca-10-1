@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.276:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.276:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.277:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.277:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.236";
-  var LEVEL3_MODULE_VERSION = "10.1.236";
+  var LEVEL1_MODULE_VERSION = "10.1.237";
+  var LEVEL3_MODULE_VERSION = "10.1.237";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -4382,7 +4382,14 @@
             xhr.getResponseHeader("Content-Disposition"),
             fallbackName
           );
-          resolve({ blob: xhr.response, filename: name });
+          var expected = Number(xhr.getResponseHeader("Content-Length") || 0);
+          var blob = xhr.response;
+          var got = blob && typeof blob.size === "number" ? blob.size : 0;
+          if (expected > 0 && got > 0 && got < expected) {
+            reject(new Error("Сеть недоступна при скачивании " + label + "."));
+            return;
+          }
+          resolve({ blob: blob, filename: name });
         };
         xhr.onerror = function () {
           reject(new Error("Сеть недоступна при скачивании " + label + "."));
@@ -4423,14 +4430,12 @@
             } catch (e) { }
           }
           if (small) small.textContent = "Скачивание....";
-          renderAndroidDownloadProgress(0, "Идёт подготовка к загрузке...", false);
-          return downloadApkWithRealProgress(url, function (pct) {
-            renderAndroidDownloadProgress(pct, "Идёт подготовка к загрузке...", false);
-            if (small) small.textContent = "Скачивание....";
-          });
+          renderAndroidDownloadProgress(0, "Идёт скачивание APK...", false);
+          // Не держим ~160 МБ в памяти страницы: Android Chrome обрывает XHR и показывает «Сеть недоступна».
+          window.location.href = url;
+          return { native: true, filename: "BTCA-Android 10.1.apk" };
         })
-        .then(function (result) {
-          saveBlobToDevice(result.blob, result.filename);
+        .then(function () {
           renderAndroidDownloadProgress(
             100,
             "Дистрибутив готов для загрузки на устройство.",

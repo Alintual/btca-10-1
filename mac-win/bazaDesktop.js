@@ -445,13 +445,13 @@
       "Подтвердите экспорт данных по фильтрам:\n" +
       "Период - от " +
       fromLabel +
-      " до " +
+      " и до " +
       toLabel +
       ",\n" +
-      "Упражнение " +
+      "Упражнение - " +
       exerciseLabel +
       ",\n" +
-      "Задача " +
+      "Задача - " +
       taskLabel +
       "."
     );
@@ -632,14 +632,17 @@
     const toLabel = formatBazaIsoAsDdMmYyyy(f.to) || f.to;
     const days = countInclusivePeriodDays(f.from, f.to);
     const level = isLevel2();
-    const prefix = level
-      ? "Подтвердите удаление Текущих данных:"
-      : "Подтвердите удаление данных:";
-    let exercisePart = f.exercise === "all" ? "Все" : f.exerciseLabel;
-    if (level && f.exercise !== "all" && f.task && f.task !== "all") {
-      exercisePart = `${f.exerciseLabel} [${f.task}]`;
+    const exercisePart = f.exercise === "all" ? "Все" : f.exerciseLabel;
+    if (level) {
+      const taskLabel = !f.task || f.task === "all" ? "Все" : f.task;
+      return (
+        "Подтвердите удаление Текущих данных по фильтрам:\n" +
+        `Период - от ${fromLabel} и до ${toLabel},\n` +
+        `Упражнение - ${exercisePart},\n` +
+        `Задача - ${taskLabel}.`
+      );
     }
-    return `${prefix} Период - от ${fromLabel} до ${toLabel} [${days}], Упражнение - ${exercisePart}`;
+    return `Подтвердите удаление данных: Период - от ${fromLabel} до ${toLabel} [${days}], Упражнение - ${exercisePart}`;
   }
 
   function openDeleteConfirm(/** @type {"own"|"foreign"} */ target) {
@@ -652,6 +655,7 @@
     }
     if (msg) {
       msg.textContent = buildDeleteConfirmMessage(target);
+      msg.classList.toggle("baza-confirm-message--pre", target === "own" && isLevel2());
     }
     if (row) row.hidden = true;
     setConfirmOkIcon("del");
