@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.277:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.277:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.278:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.278:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.237";
-  var LEVEL3_MODULE_VERSION = "10.1.237";
+  var LEVEL1_MODULE_VERSION = "10.1.238";
+  var LEVEL3_MODULE_VERSION = "10.1.238";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -3902,9 +3902,9 @@
       platformKey === "pwa" ||
       platformKey === "ios" ||
       !readStoredPackageReleaseDate();
-    // Windows: первая сборка персонального EXE может занять дольше обычного API-таймаута 20с.
+    // Персональная сборка APK/EXE на claim часто дольше обычного API-таймаута 20с.
     var claimTimeoutMs =
-      platformKey === "windows" ? 180000 : 20000;
+      platformKey === "windows" ? 180000 : platformKey === "android" ? 120000 : 20000;
     return licensePost(
       "/v1/downloads/claim",
       {
@@ -4409,6 +4409,36 @@
       return downloadBinaryWithRealProgress(url, "BTCA-Windows-10.1-Setup.exe", "EXE", onProgress);
     }
 
+    function startAndroidAttachmentDownload(url) {
+      var href = String(url || "").trim();
+      if (!href) return;
+      var frame = document.getElementById("btca-android-apk-frame");
+      if (!frame) {
+        frame = document.createElement("iframe");
+        frame.id = "btca-android-apk-frame";
+        frame.title = "Скачивание APK";
+        frame.setAttribute("aria-hidden", "true");
+        frame.tabIndex = -1;
+        frame.style.cssText =
+          "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none";
+        document.body.appendChild(frame);
+      }
+      // Не уходим со страницы: переход location.href закрывает PWA/Chrome и рвёт загрузку ~160 МБ.
+      frame.src = href;
+    }
+
+    function renderAndroidDownloadStarted(url) {
+      setPanel(
+        '<div class="ios-panel__header"><span>Android</span><span>0%</span></div>' +
+        '<div class="progress" aria-label="Прогресс загрузки APK"><div class="progress__bar" style="width:0%"></div></div>' +
+        '<p class="prepare-status prepare-status--running">Скачивание APK началось. Дождитесь окончания в панели загрузок Android, затем установите файл.</p>' +
+        androidInstallGuidanceHtml() +
+        '<p class="hint">Если загрузка не началась, нажмите <a href="' +
+        escapeHtml(url) +
+        '" target="_blank" rel="noopener">Скачать APK</a>.</p>'
+      );
+    }
+
     function startAndroidApkDownload(btn, href) {
       var small = btn.querySelector("small");
       btn.disabled = true;
@@ -4430,18 +4460,9 @@
             } catch (e) { }
           }
           if (small) small.textContent = "Скачивание....";
-          renderAndroidDownloadProgress(0, "Идёт скачивание APK...", false);
-          // Не держим ~160 МБ в памяти страницы: Android Chrome обрывает XHR и показывает «Сеть недоступна».
-          window.location.href = url;
-          return { native: true, filename: "BTCA-Android 10.1.apk" };
-        })
-        .then(function () {
-          renderAndroidDownloadProgress(
-            100,
-            "Дистрибутив готов для загрузки на устройство.",
-            true
-          );
-          if (small) small.textContent = "Скачано";
+          // XHR blob ~160 МБ Android Chrome обрывает. Нативный переход со страницы даёт ложные 100% и закрытие.
+          startAndroidAttachmentDownload(url);
+          renderAndroidDownloadStarted(url);
           btn.disabled = false;
         })
         .catch(function (error) {
