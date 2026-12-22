@@ -1,4 +1,4 @@
-const CACHE_VERSION = "btca10-web-10.1.279";
+const CACHE_VERSION = "btca10-web-10.1.280";
 const APP_CACHE = `${CACHE_VERSION}:app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}:runtime`;
 const BASE_PATH = "/btca-10-1";
