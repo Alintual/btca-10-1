@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.283:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.283:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.284:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.284:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.243";
-  var LEVEL3_MODULE_VERSION = "10.1.243";
+  var LEVEL1_MODULE_VERSION = "10.1.244";
+  var LEVEL3_MODULE_VERSION = "10.1.244";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -4418,73 +4418,28 @@
       });
     }
 
-    function downloadApkViaStream(url, onProgress) {
-      return fetch(url, { method: "GET", credentials: "omit", cache: "no-store" }).then(function (response) {
-        var type = String(response.headers.get("Content-Type") || "").toLowerCase();
-        if (response.status < 200 || response.status >= 300) {
-          throw new Error("Ошибка скачивания APK (" + response.status + ").");
-        }
-        if (type.indexOf("text/html") >= 0) {
-          throw new Error("Ссылка на APK недоступна. Обновите страницу и повторите.");
-        }
-        var filename = filenameFromContentDisposition(
-          response.headers.get("Content-Disposition"),
-          "BTCA-Android 10.1.apk"
-        );
-        var expected = Number(response.headers.get("Content-Length") || 0);
-        if (!response.body || typeof response.body.getReader !== "function") {
-          return response.blob().then(function (blob) {
-            if (onProgress) onProgress(100, blob.size, blob.size);
-            return { blob: blob, filename: filename };
-          });
-        }
-        // Поток читается сразу в Blob: запись каждого куска в OPFS на Android
-        // держала индикатор около 1% в секунду.
-        var reader = response.body.getReader();
-        var chunks = [];
-        var loaded = 0;
-        var lastPct = -1;
-        function reportProgress() {
-          if (!onProgress || expected <= 0) return;
-          var pct = Math.round((loaded / expected) * 100);
-          if (pct === lastPct) return;
-          lastPct = pct;
-          onProgress(pct, loaded, expected);
-        }
-        function pump() {
-          return reader.read().then(function (chunk) {
-            if (chunk.done) {
-              if (expected > 0 && loaded > 0 && loaded < expected) {
-                throw new Error("Сеть недоступна при скачивании APK.");
-              }
-              if (onProgress) onProgress(100, loaded, expected || loaded);
-              var blob = new Blob(chunks, {
-                type: type || "application/vnd.android.package-archive",
-              });
-              chunks = [];
-              return { blob: blob, filename: filename };
-            }
-            var bytes = chunk.value;
-            if (bytes && bytes.byteLength) {
-              chunks.push(bytes);
-              loaded += bytes.byteLength;
-            }
-            reportProgress();
-            return pump();
-          });
-        }
-        return pump();
-      });
+    function startAndroidNativeDownload(url) {
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "BTCA-Android 10.1.apk";
+      a.rel = "noopener";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(function () {
+        try {
+          a.remove();
+        } catch (e) { }
+      }, 2500);
     }
 
     function downloadApkWithRealProgress(url, onProgress) {
-      // Индикатор идёт по реально полученным байтам; файл отдаём системе только на 100%.
-      if (typeof fetch === "function") {
-        return downloadApkViaStream(url, onProgress).catch(function () {
-          return downloadBinaryWithRealProgress(url, "BTCA-Android 10.1.apk", "APK", onProgress);
-        });
-      }
-      return downloadBinaryWithRealProgress(url, "BTCA-Android 10.1.apk", "APK", onProgress);
+      // XHR отдаёт байты браузеру и не собирает APK кусками в JS: так качалось быстро.
+      // Если Android Chrome оборвёт большой XHR, файл докачивает обычная загрузка браузера.
+      return downloadBinaryWithRealProgress(url, "BTCA-Android 10.1.apk", "APK", onProgress).catch(function () {
+        startAndroidNativeDownload(url);
+        return { native: true };
+      });
     }
 
     function downloadExeWithRealProgress(url, onProgress) {
@@ -4519,6 +4474,16 @@
           });
         })
         .then(function (result) {
+          if (result && result.native) {
+            renderAndroidDownloadProgress(
+              100,
+              "Скачивание передано браузеру. Дождитесь файла в «Загрузки».",
+              true
+            );
+            if (small) small.textContent = "Скачивание....";
+            btn.disabled = false;
+            return;
+          }
           saveBlobToDevice(result.blob, result.filename || "BTCA-Android 10.1.apk");
           renderAndroidDownloadProgress(
             100,
