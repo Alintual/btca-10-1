@@ -6406,9 +6406,9 @@ function formatPolezDictionaryBody(body, searchRaw) {
   return String(body ?? "")
     .split("\n")
     .map((line) => {
-      const trimmed = String(line ?? "").replace(/^\uFEFF/, "");
+      const trimmed = String(line ?? "").replace(/^\uFEFF/, "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
       // Заголовок документа (# …) — не в теле: он уже в заголовке окна
-      if (/^#\s*/.test(trimmed)) return "";
+      if (!trimmed || /^#\s*/.test(trimmed)) return "";
       const m = /^(\d+)\.\s+(.+)$/.exec(trimmed);
       if (!m) {
         const plain = applyPolezInlineMarkup(escapeHtml(trimmed));

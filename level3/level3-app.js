@@ -3,7 +3,7 @@
 
   var DB = window.BTCA_LEVEL3_DB;
   var BAZA = window.BTCA_LEVEL3_BAZA;
-  var VERSION = "10.1.242";
+  var VERSION = "10.1.243";
   var BRANDING_UP = "branding/up.png";
   var BRANDING_UP_LIST = "branding/up_list.png";
   var BRANDING_BAZA = "branding/baza.png";
@@ -5594,9 +5594,9 @@
     var lines = String(body || "").split("\n");
     // Сначала структура (жирный термин), затем подсветка только в тексте статей — не в #/заголовках
     var html = lines.map(function (line) {
-      var trimmed = String(line || "").replace(/^\uFEFF/, "");
+      var trimmed = String(line || "").replace(/^\uFEFF/, "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
       // Заголовок документа (# …) — не в теле: он уже в h1 окна пункта
-      if (/^#\s*/.test(trimmed)) {
+      if (!trimmed || /^#\s*/.test(trimmed)) {
         return "";
       }
       var m = /^(\d+)\.\s+(.+)$/.exec(trimmed);
