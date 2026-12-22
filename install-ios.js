@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.281:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.281:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.282:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.282:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.241";
-  var LEVEL3_MODULE_VERSION = "10.1.241";
+  var LEVEL1_MODULE_VERSION = "10.1.242";
+  var LEVEL3_MODULE_VERSION = "10.1.242";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -2146,14 +2146,27 @@
     }, 260);
   }
 
-  function setPanel(html) {
+  function setPanel(html, opts) {
     var panel = getEls().panel;
     if (!panel) return;
     panel.className = "ios-panel ios-panel--open";
     panel.innerHTML = html;
-    if (panel.scrollIntoView) {
-      panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if ((!opts || opts.scroll !== false) && panel.scrollIntoView) {
+      panel.scrollIntoView({ block: "nearest", behavior: "auto" });
     }
+  }
+
+  function updateOpenProgressPanel(percent, message) {
+    var panel = getEls().panel;
+    if (!panel) return false;
+    var headerPct = panel.querySelector(".ios-panel__header span:last-child");
+    var bar = panel.querySelector(".progress__bar");
+    var status = panel.querySelector(".prepare-status--running");
+    if (!headerPct || !bar || !status || panel.querySelector(".progress") == null) return false;
+    headerPct.textContent = String(percent) + "%";
+    bar.style.width = String(percent) + "%";
+    status.textContent = message;
+    return true;
   }
 
   function escapeHtml(value) {
@@ -3767,7 +3780,7 @@
   }
 
   var PLATFORM_LINKS_HINT =
-    "Ссылки для загрузки действительны в течение 1 часа";
+    "Ссылки действительны в течение 1 часа";
   var LOADING_PAGE_URL = "https://alintual.github.io/btca-10-1/";
   var PACKAGE_APP_VERSION = "10.1";
   var DOWNLOAD_MENU_SHOWN_KEY = "btca101.downloadMenuShownAt";
@@ -4305,21 +4318,25 @@
 
     function renderAndroidDownloadProgress(percent, message, done) {
       var pct = Math.max(0, Math.min(100, Math.round(percent)));
+      if (!done && updateOpenProgressPanel(pct, message)) return;
       setPanel(
         '<div class="ios-panel__header"><span>Android</span><span>' + pct + "%</span></div>" +
         '<div class="progress" aria-label="Прогресс загрузки APK"><div class="progress__bar" style="width:' + pct + '%"></div></div>' +
         '<p class="prepare-status prepare-status--running">' + escapeHtml(message) + "</p>" +
-        (done ? androidInstallGuidanceHtml() : "")
+        (done ? androidInstallGuidanceHtml() : ""),
+        { scroll: false }
       );
     }
 
     function renderWindowsDownloadProgress(percent, message, done) {
       var pct = Math.max(0, Math.min(100, Math.round(percent)));
+      if (!done && updateOpenProgressPanel(pct, message)) return;
       setPanel(
         '<div class="ios-panel__header"><span>Windows</span><span>' + pct + "%</span></div>" +
         '<div class="progress" aria-label="Прогресс загрузки EXE"><div class="progress__bar" style="width:' + pct + '%"></div></div>' +
         '<p class="prepare-status prepare-status--running">' + escapeHtml(message) + "</p>" +
-        (done ? windowsInstallGuidanceHtml() : "")
+        (done ? windowsInstallGuidanceHtml() : ""),
+        { scroll: false }
       );
     }
 
@@ -4425,17 +4442,46 @@
             return handle.createWritable().then(function (writable) {
               var reader = response.body.getReader();
               var loaded = 0;
+              var lastPct = -1;
+              var pending = [];
+              var pendingSize = 0;
+              var WRITE_BATCH = 1024 * 1024;
+              function flushPending() {
+                if (!pendingSize) return Promise.resolve();
+                var merged = new Uint8Array(pendingSize);
+                var offset = 0;
+                for (var i = 0; i < pending.length; i += 1) {
+                  merged.set(pending[i], offset);
+                  offset += pending[i].byteLength;
+                }
+                pending = [];
+                pendingSize = 0;
+                return Promise.resolve(writable.write(merged));
+              }
               function pump() {
                 return reader.read().then(function (chunk) {
                   if (chunk.done) {
-                    return writable.close();
+                    return flushPending().then(function () {
+                      return writable.close();
+                    });
                   }
                   var bytes = chunk.value;
-                  loaded += bytes && bytes.byteLength ? bytes.byteLength : 0;
-                  if (onProgress && expected > 0) {
-                    onProgress(Math.round((loaded / expected) * 100), loaded, expected);
+                  if (bytes && bytes.byteLength) {
+                    pending.push(bytes.slice());
+                    pendingSize += bytes.byteLength;
+                    loaded += bytes.byteLength;
                   }
-                  return Promise.resolve(writable.write(bytes)).then(pump);
+                  if (onProgress && expected > 0) {
+                    var pct = Math.round((loaded / expected) * 100);
+                    if (pct !== lastPct) {
+                      lastPct = pct;
+                      onProgress(pct, loaded, expected);
+                    }
+                  }
+                  if (pendingSize >= WRITE_BATCH) {
+                    return flushPending().then(pump);
+                  }
+                  return pump();
                 });
               }
               return pump().then(
