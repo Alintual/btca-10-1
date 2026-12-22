@@ -2,8 +2,8 @@
   "use strict";
 
   var BTCA_BASE = "/btca-10-1/";
-  var INSTALL_CACHE = "btca10-web-10.1.278:static-install";
-  var MEDIA_CACHE = "btca10-web-10.1.278:static-media";
+  var INSTALL_CACHE = "btca10-web-10.1.279:static-install";
+  var MEDIA_CACHE = "btca10-web-10.1.279:static-media";
   var MEDIA_PROBE_RE = /offline-unpacked\/level3\/exercises\/.+\.(jpe?g|png|webp|gif)$/i;
   var MEDIA_STATE_KEY = "btca10-web:static-media-state";
   var APP_READY_KEY = "btca10-web:app-ready";
@@ -88,8 +88,8 @@
     "*Упражнений* – более 150, *Задач* – более 700, *Полезности* – интеллектуальная поисковая система по Базе знаний школы: 14 основополагающих документов, 114 рисунков и видео и более 370 тематических материалов.\n" +
     "\nCopyright © Юрий Алинт (Андрей Юрьев) 2026";
   var installedHomeSnapshot = "";
-  var LEVEL1_MODULE_VERSION = "10.1.238";
-  var LEVEL3_MODULE_VERSION = "10.1.238";
+  var LEVEL1_MODULE_VERSION = "10.1.239";
+  var LEVEL3_MODULE_VERSION = "10.1.239";
 
   var MAC_WIN_REL_PATHS = [
     "mac-win/",
@@ -4401,42 +4401,81 @@
       });
     }
 
+    function downloadApkViaOpfs(url, onProgress) {
+      return fetch(url, { method: "GET", credentials: "omit", cache: "no-store" }).then(function (response) {
+        var type = String(response.headers.get("Content-Type") || "").toLowerCase();
+        if (response.status < 200 || response.status >= 300) {
+          throw new Error("Ошибка скачивания APK (" + response.status + ").");
+        }
+        if (type.indexOf("text/html") >= 0) {
+          throw new Error("Ссылка на APK недоступна. Обновите страницу и повторите.");
+        }
+        var filename = filenameFromContentDisposition(
+          response.headers.get("Content-Disposition"),
+          "BTCA-Android 10.1.apk"
+        );
+        var expected = Number(response.headers.get("Content-Length") || 0);
+        if (!response.body || typeof response.body.getReader !== "function") {
+          return response.blob().then(function (blob) {
+            return { blob: blob, filename: filename };
+          });
+        }
+        return navigator.storage.getDirectory().then(function (root) {
+          return root.getFileHandle("btca-android-10.1.apk", { create: true }).then(function (handle) {
+            return handle.createWritable().then(function (writable) {
+              var reader = response.body.getReader();
+              var loaded = 0;
+              function pump() {
+                return reader.read().then(function (chunk) {
+                  if (chunk.done) {
+                    return writable.close();
+                  }
+                  var bytes = chunk.value;
+                  loaded += bytes && bytes.byteLength ? bytes.byteLength : 0;
+                  if (onProgress && expected > 0) {
+                    onProgress(Math.round((loaded / expected) * 100), loaded, expected);
+                  }
+                  return Promise.resolve(writable.write(bytes)).then(pump);
+                });
+              }
+              return pump().then(
+                function () {
+                  if (expected > 0 && loaded > 0 && loaded < expected) {
+                    throw new Error("Сеть недоступна при скачивании APK.");
+                  }
+                  if (onProgress) onProgress(100, loaded, expected || loaded);
+                  return handle.getFile().then(function (file) {
+                    return { blob: file, filename: filename };
+                  });
+                },
+                function (error) {
+                  try {
+                    writable.abort();
+                  } catch (e) { }
+                  throw error;
+                }
+              );
+            });
+          });
+        });
+      });
+    }
+
     function downloadApkWithRealProgress(url, onProgress) {
+      // Не держим ~160 МБ целиком в памяти страницы: поток пишется во временный файл,
+      // индикатор идёт до 100%, и только потом появляется системное окно скачивания APK.
+      if (
+        typeof fetch === "function" &&
+        navigator.storage &&
+        typeof navigator.storage.getDirectory === "function"
+      ) {
+        return downloadApkViaOpfs(url, onProgress);
+      }
       return downloadBinaryWithRealProgress(url, "BTCA-Android 10.1.apk", "APK", onProgress);
     }
 
     function downloadExeWithRealProgress(url, onProgress) {
       return downloadBinaryWithRealProgress(url, "BTCA-Windows-10.1-Setup.exe", "EXE", onProgress);
-    }
-
-    function startAndroidAttachmentDownload(url) {
-      var href = String(url || "").trim();
-      if (!href) return;
-      var frame = document.getElementById("btca-android-apk-frame");
-      if (!frame) {
-        frame = document.createElement("iframe");
-        frame.id = "btca-android-apk-frame";
-        frame.title = "Скачивание APK";
-        frame.setAttribute("aria-hidden", "true");
-        frame.tabIndex = -1;
-        frame.style.cssText =
-          "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none";
-        document.body.appendChild(frame);
-      }
-      // Не уходим со страницы: переход location.href закрывает PWA/Chrome и рвёт загрузку ~160 МБ.
-      frame.src = href;
-    }
-
-    function renderAndroidDownloadStarted(url) {
-      setPanel(
-        '<div class="ios-panel__header"><span>Android</span><span>0%</span></div>' +
-        '<div class="progress" aria-label="Прогресс загрузки APK"><div class="progress__bar" style="width:0%"></div></div>' +
-        '<p class="prepare-status prepare-status--running">Скачивание APK началось. Дождитесь окончания в панели загрузок Android, затем установите файл.</p>' +
-        androidInstallGuidanceHtml() +
-        '<p class="hint">Если загрузка не началась, нажмите <a href="' +
-        escapeHtml(url) +
-        '" target="_blank" rel="noopener">Скачать APK</a>.</p>'
-      );
     }
 
     function startAndroidApkDownload(btn, href) {
@@ -4460,9 +4499,20 @@
             } catch (e) { }
           }
           if (small) small.textContent = "Скачивание....";
-          // XHR blob ~160 МБ Android Chrome обрывает. Нативный переход со страницы даёт ложные 100% и закрытие.
-          startAndroidAttachmentDownload(url);
-          renderAndroidDownloadStarted(url);
+          renderAndroidDownloadProgress(0, "Идёт подготовка к загрузке...", false);
+          return downloadApkWithRealProgress(url, function (pct) {
+            renderAndroidDownloadProgress(pct, "Идёт подготовка к загрузке...", false);
+            if (small) small.textContent = "Скачивание....";
+          });
+        })
+        .then(function (result) {
+          saveBlobToDevice(result.blob, result.filename || "BTCA-Android 10.1.apk");
+          renderAndroidDownloadProgress(
+            100,
+            "Дистрибутив готов для загрузки на устройство.",
+            true
+          );
+          if (small) small.textContent = "Скачано";
           btn.disabled = false;
         })
         .catch(function (error) {
