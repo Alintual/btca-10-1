@@ -3,10 +3,10 @@
   "version": "10.1",
   "stage": "app-shell",
   "description": "Offline-пакет PWA-оболочки БТКА 10.1 (Уровень 3 — Продвинутый).",
-  "cacheVersion": "btca10-web-10.1.285",
-  "level1ModuleVersion": "10.1.245",
-  "level3ModuleVersion": "10.1.245",
-  "packageReleaseDate": "23.12.2026",
+  "cacheVersion": "btca10-web-10.1.286",
+  "level1ModuleVersion": "10.1.246",
+  "level3ModuleVersion": "10.1.246",
+  "packageReleaseDate": "26.12.2026",
   "androidReleaseDate": "23.12.2026",
   "windowsReleaseDate": "23.12.2026"
 }
